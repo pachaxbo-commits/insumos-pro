@@ -286,7 +286,7 @@ function attachPreviousPrices(receipts: QbReceipt[]) {
         `${receipt.customerId}:${line.productId}`,
       );
       line.previousBasePrice = previous?.basePrice ?? null;
-      line.previousBasePricePerArroba = previous?.perArroba ?? null;
+      line.previousSalePricePerArroba = previous?.perArroba ?? null;
       line.previousSalePrice = previous?.salePrice ?? null;
       if (line.previousPurchaseCostReferenceValue === null) {
         const previousPurchaseCost = previousPurchaseCostByProduct.get(
@@ -324,7 +324,7 @@ function attachPreviousPrices(receipts: QbReceipt[]) {
           `${receipt.customerId}:${line.productId}`,
           {
             basePrice: line.basePriceUsed ?? prev?.basePrice ?? 0,
-            perArroba: line.basePricePerArroba ?? prev?.perArroba ?? null,
+            perArroba: line.salePricePerArroba ?? prev?.perArroba ?? null,
             salePrice:
               salePrice ?? prev?.salePrice ?? (line.basePriceUsed ?? 0),
           },
@@ -636,7 +636,7 @@ async function getReceiptParts(
           weightDimensionId,
         ),
         previousBasePrice: null,
-        previousBasePricePerArroba: null,
+        previousSalePricePerArroba: null,
         previousSalePrice: null,
         salePricePerArroba: calculatePricePerArroba(
           nullableNumberValue(row.final_unit_price),
@@ -855,7 +855,7 @@ function mapSupervisorReceiptLine(row: SupervisorReceiptLineRow): QbReceiptLine 
     lineTotal: nullableNumberValue(row.line_total),
     basePricePerArroba: null,
     previousBasePrice: null,
-    previousBasePricePerArroba: null,
+    previousSalePricePerArroba: null,
     previousSalePrice: null,
     salePricePerArroba: null,
     arrobaFactor: null,

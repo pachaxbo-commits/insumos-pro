@@ -42,7 +42,7 @@ export type QbReceiptLine = {
   lineTotal: number | null;
   basePricePerArroba: number | null;
   previousBasePrice: number | null;
-  previousBasePricePerArroba: number | null;
+  previousSalePricePerArroba: number | null;
   previousSalePrice: number | null;
   salePricePerArroba: number | null;
   arrobaFactor: number | null;

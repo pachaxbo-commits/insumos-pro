@@ -1659,7 +1659,7 @@ export function OperationalMatrix({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <span className="min-w-0">
-                          <span className="block max-w-64 truncate text-xs font-semibold sm:text-sm">
+                          <span className="block max-w-64 truncate text-base font-bold leading-tight sm:text-lg">
                             {group.customerName}
                           </span>
                           <span className="block max-w-64 truncate font-normal text-muted-foreground">
@@ -1677,7 +1677,7 @@ export function OperationalMatrix({
                                 <span key={order.id} className="inline-flex items-center gap-1 rounded-full border bg-white px-1.5 py-0.5">
                                   <span className="max-w-28 truncate text-[10px] font-semibold" title={order.reference}>{order.reference}</span>
                                   {order.deliveryStatus === "confirmado" ? (
-                                    <span role="status" className="rounded-full border border-emerald-600 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-900">Entregado</span>
+                                    <span role="status" className="rounded-full border-2 border-emerald-800 bg-emerald-600 px-2 py-1 text-xs font-extrabold uppercase tracking-wide text-white shadow-sm sm:text-sm">ENTREGADO</span>
                                   ) : actionableOrders([order], new Set([order.id]), "confirm").length ? (
                                     <Button
                                       type="button"

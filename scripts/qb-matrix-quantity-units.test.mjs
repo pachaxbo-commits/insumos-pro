@@ -94,9 +94,9 @@ test("unidades importadas antiguas no se tratan como equivalencias 1:1", () => {
   assert.equal(unknown.length, 1);
 });
 
-test("ambas etapas usan el selector con y sin control de peso", () => {
+test("preparación y entrega conservan la unidad comercial original", () => {
   const matrix = readFileSync("src/components/operational-matrix/operational-matrix.tsx", "utf8");
-  assert.equal(matrix.match(/quantityUnits=\{line\.quantityUnits\}/g)?.length, 3);
+  assert.equal(matrix.match(/quantityUnits=\{line\.quantityUnits\.filter\(\(unit\) => unit\.id === "original"\)\}/g)?.length, 3);
   const editor = matrix.split("function QuantityEditor(")[1].split("function DesktopOrderCells")[0];
   assert.match(editor, /<select/);
   assert.match(editor, /value=\{value\}[\s\S]*onChange=\{onChange\}/);
@@ -140,13 +140,12 @@ test("el selector muestra una equivalencia sin sustituir la edición comercial",
   }
 });
 
-test("la unidad elegida se envía, persiste y se recupera en ambas etapas", () => {
+test("la unidad comercial original se guarda y se recupera en ambas etapas", () => {
   const matrix = readFileSync("src/components/operational-matrix/operational-matrix.tsx", "utf8");
   const actions = readFileSync("src/lib/operational-matrix/actions.ts", "utf8");
   const data = readFileSync("src/lib/operational-matrix/data.ts", "utf8");
   const migration = readFileSync("supabase/migrations/20260926010000_qb_client_trial_readiness.sql", "utf8");
-  assert.match(matrix, /displayUnitId: line\.preparationDisplayUnitId/);
-  assert.match(matrix, /displayUnitId: line\.deliveryDisplayUnitId/);
+  assert.equal(matrix.match(/displayUnitId: "original"/g)?.length, 2);
   assert.match(actions, /rpc\("save_qb_matrix_preparation_with_check_reset",\s*\{/);
   assert.match(actions, /rpc\("save_qb_matrix_delivery_origin_with_weight_snapshot",\s*\{/);
   assert.match(actions, /p_display_unit_id:\s*parsed\.data\.displayUnitId/);
