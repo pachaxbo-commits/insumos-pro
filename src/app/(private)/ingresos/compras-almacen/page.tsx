@@ -61,6 +61,7 @@ export default async function WarehousePurchasesPage({
           isActive: presentation.is_active, allowPurchase: presentation.allow_purchase,
         }))}
         canManage={auth.user.role === "administrador" || auth.user.role === "inventario" || auth.user.role === "supervisor"}
+        canRectifyConfirmed={auth.user.role === "administrador"}
         showExpenses={auth.user.role === "administrador"}
         canConfigureUnits={auth.user.role === "administrador"}
       />

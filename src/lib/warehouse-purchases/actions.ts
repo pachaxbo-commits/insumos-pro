@@ -108,6 +108,78 @@ export async function updateWarehousePurchaseAction(formData: FormData) {
   return { success: true, message: "Compra actualizada." };
 }
 
+const rectificationSchema = z.object({
+  id: z.uuid(),
+  expected_updated_at: z.iso.datetime({ offset: true }),
+  product_id: z.uuid(),
+  source_quantity: z.coerce.number().finite().positive().max(999999999),
+  unit_cost: z.coerce.number().finite().min(0).max(999999999),
+  allowed_unit_id: z.preprocess((value) => value === "" || value == null ? null : value, z.uuid().nullable()),
+  commercial_label: z.preprocess((value) => typeof value === "string" ? value : "", z.string().trim().max(120)),
+  reference_unit_id: z.preprocess((value) => value === "" || value == null ? null : value, z.uuid().nullable()),
+  reference_price: z.preprocess((value) => value === "" || value == null ? null : value,
+    z.coerce.number().finite().min(0).max(999999).nullable()),
+  reference_price_origin: z.preprocess((value) => value === "" || value == null ? null : value, z.enum(["manual", "calculated"]).nullable()),
+  notes: z.string().max(2000),
+  effective_quantity: z.preprocess((value) => value === "" || value == null ? null : value,
+    z.coerce.number().finite().positive().max(999999999).nullable()),
+  effective_unit_id: z.preprocess((value) => value === "" || value == null ? null : value, z.uuid().nullable()),
+  reason: z.string().trim().min(8).max(500),
+});
+
+export async function rectifyConfirmedWarehousePurchaseAction(formData: FormData) {
+  const auth = await requireAuthenticatedUser();
+  if (auth.user.role !== "administrador") {
+    return { success: false, message: "Solo un administrador puede rectificar una compra confirmada." };
+  }
+  const parsed = rectificationSchema.safeParse(Object.fromEntries(formData));
+  const idempotencyKey = z.uuid().safeParse(formData.get("idempotency_key"));
+  if (!parsed.success || !idempotencyKey.success) {
+    return { success: false, message: "Revisa los datos, el motivo y la versión de la compra." };
+  }
+  if ((parsed.data.allowed_unit_id === null) === !parsed.data.commercial_label.trim()) {
+    return { success: false, message: "Selecciona una unidad comercial configurada o indica su presentación." };
+  }
+  if (parsed.data.reference_price !== null && parsed.data.reference_unit_id === null) {
+    return { success: false, message: "Elige la unidad del precio referencial." };
+  }
+  if ((parsed.data.reference_price === null) !== (parsed.data.reference_price_origin === null)) {
+    return { success: false, message: "El origen del precio referencial no coincide con el importe." };
+  }
+  if ((parsed.data.effective_quantity === null) !== (parsed.data.effective_unit_id === null)) {
+    return { success: false, message: "Completa juntas la cantidad y unidad física, o deja ambas vacías." };
+  }
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { success: false, message: "Supabase no disponible." };
+  const { error } = await supabase.rpc("rectify_qb_confirmed_warehouse_purchase", {
+    p_line_id: parsed.data.id,
+    p_expected_updated_at: parsed.data.expected_updated_at,
+    p_product_id: parsed.data.product_id,
+    p_source_quantity: parsed.data.source_quantity,
+    p_unit_cost: parsed.data.unit_cost,
+    p_allowed_unit_id: parsed.data.allowed_unit_id,
+    p_commercial_label: parsed.data.commercial_label || null,
+    p_reference_unit_id: parsed.data.reference_price === null ? null : parsed.data.reference_unit_id,
+    p_reference_price: parsed.data.reference_price,
+    p_reference_price_origin: parsed.data.reference_price_origin,
+    p_notes: parsed.data.notes,
+    p_effective_quantity: parsed.data.effective_quantity,
+    p_effective_unit_id: parsed.data.effective_unit_id,
+    p_reason: parsed.data.reason,
+    p_idempotency_key: idempotencyKey.data,
+  });
+  if (error) {
+    const message = error.message.includes("QB_PURCHASE_RECTIFICATION_CONFLICT")
+      ? "La compra cambió en otra sesión. Recarga antes de rectificar."
+      : error.message;
+    return { success: false, message };
+  }
+  revalidatePath("/ingresos/compras-almacen");
+  revalidatePath("/ingresos");
+  revalidatePath("/stock");
+  return { success: true, message: "Compra rectificada. Se conservaron los movimientos previos y se registraron las compensaciones auditadas." };
+}
+
 export async function measureWarehousePurchaseAction(formData: FormData) {
   const auth = await requireAuthenticatedUser();
   if (auth.user.role !== "administrador" && auth.user.role !== "inventario" && auth.user.role !== "supervisor") {
