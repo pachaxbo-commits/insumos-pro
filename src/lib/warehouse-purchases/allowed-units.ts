@@ -33,6 +33,28 @@ export type WarehousePurchaseOption = {
   presentationId: string | null;
 };
 
+export function getUnmeasuredWarehousePurchaseOptions(
+  productId: string,
+  allowedUnits: WarehousePurchaseAllowedUnit[],
+  units: WarehousePurchasePhysicalUnit[],
+  physicalOptions: WarehousePurchaseOption[],
+) {
+  const byId = new Map(units.map((unit) => [unit.id, unit]));
+  const used = new Set(physicalOptions.map((option) =>
+    byId.get(option.unitId ?? "")?.symbol.trim().toUpperCase()));
+  const options: { id: string; label: string }[] = [];
+  for (const mapping of allowedUnits) {
+    if (mapping.productId !== productId || !mapping.isActive || mapping.presentationId ||
+      !["pedido", "inventario", "recepcion"].includes(mapping.context)) continue;
+    const unit = byId.get(mapping.unitId ?? "");
+    const label = unit?.symbol.trim();
+    if (!unit?.isActive || !label || isCurrencyQuantitySymbol(label) || used.has(label.toUpperCase())) continue;
+    used.add(label.toUpperCase());
+    options.push({ id: `commercial:${unit.id}`, label });
+  }
+  return options;
+}
+
 function isCurrencyQuantitySymbol(symbol: string) {
   return ["BS", "BOB"].includes(symbol.trim().toUpperCase().replaceAll(".", ""));
 }

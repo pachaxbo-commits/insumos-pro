@@ -8,7 +8,7 @@ import { createQbMerchandiseReceiptAction } from "@/lib/qb-ingresos/actions";
 import { annulWarehousePurchaseDraftAction, confirmWarehousePurchaseAction, updateWarehousePurchaseAction } from "@/lib/warehouse-purchases/actions";
 import type { WarehouseOperatingExpense, WarehousePurchase } from "@/lib/warehouse-purchases/data";
 import { autoReferencePriceFromPurchaseUnit, purchaseTotal } from "@/lib/warehouse-purchases/model";
-import { getWarehousePurchaseUnits } from "@/lib/warehouse-purchases/allowed-units";
+import { getUnmeasuredWarehousePurchaseOptions, getWarehousePurchaseUnits } from "@/lib/warehouse-purchases/allowed-units";
 
 import { WarehouseExpenseSection } from "./warehouse-expense-section";
 
@@ -94,15 +94,14 @@ export function WarehousePurchaseTable({ date, rows, expenses, products, units, 
   function saveDraft(draft: Draft) {
     const auto = referenceFor(draft);
     const referencePrice = draft.referenceMode === "auto" ? auto?.toString() ?? "" : draft.referencePrice;
-    const isUnmeasuredCommercial = draft.purchaseOptionId === UNMEASURED_COMMERCIAL;
+    const commercialLabel = draft.purchaseOptionId.startsWith("commercial:") ? draft.commercialLabel.trim() : "";
     const option = purchaseOptionsFor(draft.productId).find((item) => item.id === draft.purchaseOptionId);
-    // The free-form commercial option is intentionally not part of the configured
-    // purchase options: it has no physical conversion and must be saved as such.
-    if (!option && !isUnmeasuredCommercial) return;
+    // Commercial-only choices persist a label without sending a physical unit.
+    if (!option && !commercialLabel) return;
     const form = new FormData();
     Object.entries({
       receipt_date: date, reference_code: "HOJA-COMPRAS-ALMACEN", supplier_name: "",
-      product_id: draft.productId, allowed_unit_id: option?.allowedUnitId ?? "", purchase_unit_id: option?.allowedUnitId ? "" : option?.unitId ?? "", commercial_label: isUnmeasuredCommercial ? draft.commercialLabel : "", source_quantity: draft.quantity,
+      product_id: draft.productId, allowed_unit_id: option?.allowedUnitId ?? "", purchase_unit_id: option?.allowedUnitId ? "" : option?.unitId ?? "", commercial_label: commercialLabel, source_quantity: draft.quantity,
       unit_cost: draft.unitPrice, requires_classification: "false", notes: draft.notes,
       reference_unit_id: draft.referenceUnitId, reference_price: referencePrice,
       reference_price_origin: draft.referenceMode === "auto" && auto !== null ? "calculated" : referencePrice !== "" ? "manual" : "",
@@ -190,11 +189,12 @@ export function WarehousePurchaseTable({ date, rows, expenses, products, units, 
               const auto = referenceFor(draft);
               const referencePrice = draft.referenceMode === "auto" ? auto?.toString() ?? "" : draft.referencePrice;
               const total = draft.quantity !== "" && draft.unitPrice !== "" ? purchaseTotal(Number(draft.quantity), Number(draft.unitPrice)) : 0;
+              const commercialOptions = hasPhysicalBase ? getUnmeasuredWarehousePurchaseOptions(draft.productId, allowedUnits, units, purchaseUnits) : [];
               const valid = !!draft.productId && !!draft.purchaseOptionId && (draft.purchaseOptionId !== UNMEASURED_COMMERCIAL || draft.commercialLabel.trim().length > 0) && Number(draft.quantity) > 0 && draft.unitPrice !== "" && Number(draft.unitPrice) >= 0;
               return <tr key={draft.id} className="border-t bg-emerald-50/40 align-top print:hidden">
                 <td className="border-r p-2">{rows.length + index + 1}</td>
                 <td className="border-r p-2"><button ref={(element) => { if (element) productPickerTriggers.current.set(draft.id, element); else productPickerTriggers.current.delete(draft.id); }} type="button" onClick={() => { setPickerId(draft.id); setSearch(""); }} style={product?.matrixColor ? { borderLeft: `4px solid ${product.matrixColor}`, backgroundColor: `color-mix(in srgb, ${product.matrixColor} 16%, white)` } : undefined} className="w-full rounded-md border bg-white px-2 py-2 text-left font-medium text-slate-950 hover:border-emerald-700 focus-visible:outline-2 focus-visible:outline-emerald-700 print:[print-color-adjust:exact]">{product?.name ?? "Seleccionar producto…"}</button></td>
-                <td className="border-r p-2"><select aria-label={`Unidad de compra fila ${index + 1}`} value={draft.purchaseOptionId} onChange={(event) => updateDraft(draft.id, { purchaseOptionId: event.target.value, commercialLabel: "" })} disabled={!product || (purchaseUnits.length === 0 && !hasPhysicalBase)} className="w-full rounded-md border bg-white px-2 py-2 disabled:bg-slate-100"><option value="">{purchaseUnits.length ? "Seleccionar" : "Sin unidades físicas compatibles"}</option>{purchaseUnits.map((unit) => <option key={unit.id} value={unit.id}>{purchaseOptionLabel(unit.id, draft.productId)}</option>)}{hasPhysicalBase ? <option value={UNMEASURED_COMMERCIAL}>Presentación comercial sin equivalencia</option> : null}</select>{draft.purchaseOptionId === UNMEASURED_COMMERCIAL ? <><label className="mt-1 block text-xs font-medium text-slate-700" htmlFor={`commercial-label-${draft.id}`}>Nombre comercial, sin conversión</label><input id={`commercial-label-${draft.id}`} list="common-commercial-presentations" aria-label={`Nombre de presentación comercial fila ${index + 1}`} value={draft.commercialLabel} onChange={(event) => updateDraft(draft.id, { commercialLabel: event.target.value })} maxLength={120} placeholder="Ej.: CARGA, SACO o CAJA" className="mt-1 w-full rounded-md border px-2 py-1.5" /><p className="mt-1 max-w-48 text-xs text-amber-800">La compra se guarda sin exigir KG. Después registra la cantidad física realmente recibida para cargar stock.</p></> : null}{product && purchaseUnits.length === 0 && !hasPhysicalBase ? <p role="status" className="mt-1 max-w-48 text-xs text-amber-800">Este producto no tiene una unidad física base válida. Configura la unidad de inventario antes de registrar la compra. {canConfigureUnits ? <Link className="font-semibold underline" href="/parametrizacion">Revisar configuración</Link> : "Solicita al administrador que revise la unidad de inventario."}</p> : null}</td>
+                <td className="border-r p-2"><select aria-label={`Unidad de compra fila ${index + 1}`} value={draft.purchaseOptionId} onChange={(event) => updateDraft(draft.id, { purchaseOptionId: event.target.value, commercialLabel: commercialOptions.find((option) => option.id === event.target.value)?.label ?? "" })} disabled={!product || (purchaseUnits.length === 0 && !hasPhysicalBase)} className="w-full rounded-md border bg-white px-2 py-2 disabled:bg-slate-100"><option value="">{purchaseUnits.length ? "Seleccionar" : "Sin unidades físicas compatibles"}</option>{purchaseUnits.map((unit) => <option key={unit.id} value={unit.id}>{purchaseOptionLabel(unit.id, draft.productId)}</option>)}{commercialOptions.map((option) => <option key={option.id} value={option.id}>{option.label} (comercial)</option>)}{hasPhysicalBase ? <option value={UNMEASURED_COMMERCIAL}>Presentación comercial sin equivalencia</option> : null}</select>{draft.purchaseOptionId === UNMEASURED_COMMERCIAL ? <><label className="mt-1 block text-xs font-medium text-slate-700" htmlFor={`commercial-label-${draft.id}`}>Nombre comercial, sin conversión</label><input id={`commercial-label-${draft.id}`} list="common-commercial-presentations" aria-label={`Nombre de presentación comercial fila ${index + 1}`} value={draft.commercialLabel} onChange={(event) => updateDraft(draft.id, { commercialLabel: event.target.value })} maxLength={120} placeholder="Ej.: CARGA, SACO o CAJA" className="mt-1 w-full rounded-md border px-2 py-1.5" /><p className="mt-1 max-w-48 text-xs text-amber-800">Registra por separado la cantidad física para cargar inventario.</p></> : draft.purchaseOptionId.startsWith("commercial:") ? <p className="mt-1 text-xs text-slate-700">La cantidad para inventario se registra por separado antes de confirmar.</p> : null}{product && purchaseUnits.length === 0 && !hasPhysicalBase ? <p role="status" className="mt-1 max-w-48 text-xs text-amber-800">Este producto no tiene una unidad física base válida. Configura la unidad de inventario antes de registrar la compra. {canConfigureUnits ? <Link className="font-semibold underline" href="/parametrizacion">Revisar configuración</Link> : "Solicita al administrador que revise la unidad de inventario."}</p> : null}</td>
                 <td className="border-r p-2"><input aria-label={`Cantidad fila ${index + 1}`} type="number" min="0.000001" step="any" value={draft.quantity} onChange={(event) => updateDraft(draft.id, { quantity: event.target.value })} className="w-full rounded-md border px-2 py-2 text-right" /></td>
                 <td className="border-r p-2"><input aria-label={`Precio unitario fila ${index + 1}`} type="number" min="0" step="any" value={draft.unitPrice} onChange={(event) => updateDraft(draft.id, { unitPrice: event.target.value })} className="w-full rounded-md border px-2 py-2 text-right" /></td>
                 {showExpenses ? <td className="border-r p-2 text-right font-medium">{money(Number.isFinite(total) ? total : 0)}</td> : null}
@@ -303,7 +303,9 @@ function FragmentRow({ row, index, productColor, units, purchaseOptions, referen
 }) {
   const formId = `edit-purchase-${row.id}`;
   const baseUnit = units.find((unit) => unit.id === row.baseUnitId);
-  const compatibleUnits = units.filter((unit) => unit.isActive && unit.dimensionId === baseUnit?.dimensionId && unit.factorToBase > 0);
+  const compatibleUnits = units.filter((unit) => unit.isActive && unit.dimensionId === baseUnit?.dimensionId &&
+    Number.isFinite(unit.factorToBase) && unit.factorToBase > 0 &&
+    (baseUnit.dimensionCode !== "legacy_dump" || unit.id === baseUnit.id));
   const initialEdit: PurchaseEdit = {
     allowedUnitId: row.allowedUnitId ?? (row.sourceKind === "commercial_unmeasured" ? UNMEASURED_COMMERCIAL : ""),
     commercialLabel: row.commercialLabel ?? "",

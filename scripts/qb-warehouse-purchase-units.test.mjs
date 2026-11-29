@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-import { getWarehousePurchaseUnits } from "../src/lib/warehouse-purchases/allowed-units.ts";
+import { getUnmeasuredWarehousePurchaseOptions, getWarehousePurchaseUnits } from "../src/lib/warehouse-purchases/allowed-units.ts";
 
 const productId = "p-1";
 const allowed = [
@@ -30,6 +30,23 @@ const args = {
   productId, baseUnitId: "kg", baseDimensionId: "weight", baseDimensionCode: "weight", baseFactorToBase: 1,
   allowedUnits: allowed, units, presentations,
 };
+
+test("mapped CAJA and ARROBA remain selectable without a physical conversion", () => {
+  const catalog = [...units, { ...units.find((unit) => unit.id === "legacy-arroba"), id: "legacy-caja", symbol: "CAJA" }];
+  for (const [unitId, label] of [["legacy-caja", "CAJA"], ["legacy-arroba", "ARROBA"]]) {
+    const mappings = ["pedido", "inventario"].map((context) => ({
+      id: context, productId, context, unitId, presentationId: null, isActive: true,
+    }));
+    const physical = getWarehousePurchaseUnits({
+      ...args, baseUnitId: "legacy-kg", baseDimensionId: "legacy",
+      baseDimensionCode: "legacy_dump", allowedUnits: mappings, units: catalog,
+    });
+    assert.deepEqual(physical.map((choice) => choice.id), ["unit:legacy-kg"]);
+    assert.deepEqual(getUnmeasuredWarehousePurchaseOptions(productId, mappings, catalog, physical),
+      [{ id: `commercial:${unitId}`, label }]);
+  }
+  assert.deepEqual(getUnmeasuredWarehousePurchaseOptions(productId, allowed, units, getWarehousePurchaseUnits(args)), []);
+});
 
 test("purchase choices include compatible catalog units and explicitly configured presentations", () => {
   const choices = getWarehousePurchaseUnits(args);
