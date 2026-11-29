@@ -1248,6 +1248,14 @@ export function OperationalMatrix({
         : "";
     if (action === "reopen" && reason.trim().length < 3) return;
     if (
+      action === "reopen" &&
+      !window.confirm(
+        "¿Deshacer esta entrega? La operación registrará movimientos compensatorios de inventario y cancelará su conciliación pendiente, si existe. Los recibos emitidos requieren anulación o rectificación autorizada antes de continuar.",
+      )
+    ) {
+      return;
+    }
+    if (
       action === "confirm" &&
       !window.confirm(
         `¿Confirmas la entrega de ${label}?`,
@@ -1293,7 +1301,7 @@ export function OperationalMatrix({
         ? `No se pudo ${action === "confirm" ? "confirmar" : "deshacer"} la entrega: ${failed.message}`
         : action === "confirm"
           ? `${applicableOrders.length === 1 ? "Pedido entregado" : `${applicableOrders.length} pedidos entregados`}. Ya puedes continuar en Recibos.`
-          : `${applicableOrders.length} pedido${applicableOrders.length === 1 ? "" : "s"} actualizado${applicableOrders.length === 1 ? "" : "s"}.`,
+          : `${applicableOrders.length} pedido${applicableOrders.length === 1 ? "" : "s"} actualizado${applicableOrders.length === 1 ? "" : "s"}. La reversión auditada actualizó inventario y conciliaciones según corresponda; corrige las cantidades antes de confirmar nuevamente.`,
     );
     setActionPending(null);
     router.refresh();

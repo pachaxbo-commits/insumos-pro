@@ -109,7 +109,7 @@ export type MatrixLine = {
   reconciliation: {
     id: string;
     classification: "pending" | "external_definitive" | "review";
-    status: "pending" | "partial" | "reconciled" | "external_definitive" | "review";
+    status: "pending" | "partial" | "reconciled" | "external_definitive" | "review" | "cancelled";
     pendingQuantity: number;
     reconciledQuantity: number;
   } | null;
