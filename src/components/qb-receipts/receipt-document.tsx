@@ -146,7 +146,7 @@ export function ReceiptDocument({
 
       <div data-qb-receipt-table className="overflow-x-auto py-5">
         <table
-          className={`w-full text-sm ${isSimpleCustomerReceipt ? "min-w-[520px]" : isExternalDocument ? "min-w-[760px]" : "min-w-[1040px]"}`}
+          className={`w-full text-sm ${isSimpleCustomerReceipt ? "table-fixed wrap-break-word" : isExternalDocument ? "min-w-[760px]" : "min-w-[1040px]"}`}
         >
           <thead>
             <tr className="border-b text-left text-xs uppercase text-muted-foreground">
@@ -163,7 +163,7 @@ export function ReceiptDocument({
               ) : null}
               {showsPrices ? (
                 <>
-                  <th className="py-2 pr-3 text-right">Precio unitario</th>
+                  {!isSimpleCustomerReceipt ? <th className="py-2 pr-3 text-right">Precio unitario</th> : null}
                   <th className="py-2 text-right">Total</th>
                 </>
               ) : null}
