@@ -158,6 +158,7 @@ test("the generated file is a real printable Excel workbook", async () => {
   assert.match(tableView, /PRODUCTOS CON PEDIDO/);
   assert.match(tableView, /className="col-span-2 px-1 py-2 text-center"/, "Each customer count is centered across its full cell");
   assert.match(tableView, /left-1\/2 border-l border-emerald-800/, "The existing divider and green footer design are preserved");
+  assert.match(tableView, /relative z-10 bg-emerald-100 px-1/, "The centered count masks the divider behind the text");
   assert.equal((tableView.match(/model\.customerLineCounts\[customerIndex\]/g) ?? []).length, 1, "The existing screen footer renders one count per customer");
   assert.equal((tableView.match(/<tfoot>/g) ?? []).length, 1, "The print layout keeps its existing content without a new summary row");
   assert.doesNotMatch(tableView, /PESO \/ CANT\. REAL|COSTO DE PROVISIÓN POR UNIDAD FÍSICA/);

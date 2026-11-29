@@ -82,7 +82,9 @@ export function MarketSheetTable({
               <th key={customer.key} className="border-y-2 border-r border-emerald-800 p-0">
                 <div className="relative grid min-w-32 grid-cols-2">
                   <span className="col-span-2 px-1 py-2 text-center">
-                    {model.customerLineCounts[customerIndex]}
+                    <span className="relative z-10 bg-emerald-100 px-1">
+                      {model.customerLineCounts[customerIndex]}
+                    </span>
                   </span>
                   <span aria-hidden="true" className="absolute inset-y-0 left-1/2 border-l border-emerald-800" />
                 </div>
