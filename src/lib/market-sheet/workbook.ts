@@ -201,7 +201,9 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
   totalRow.getCell(2).value = `CONTEO DE PRODUCTOS SOLICITADOS POR CLIENTE · ${model.totalLineCount} CLIENTE-PRODUCTO (NO ES CANTIDAD FÍSICA)`;
   totalRow.getCell(3).value = "";
   model.customerLineCounts.forEach((count, index) => {
-    totalRow.getCell(4 + index * 2).value = count;
+    const firstColumn = 4 + index * 2;
+    sheet.mergeCells(totalRowNumber, firstColumn, totalRowNumber, firstColumn + 1);
+    totalRow.getCell(firstColumn).value = count;
   });
   totalRow.getCell(lastColumn).value = null;
   totalRow.eachCell({ includeEmpty: true }, (cell) => {
@@ -218,10 +220,11 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
     };
   });
   for (let customerIndex = 0; customerIndex < model.customers.length; customerIndex += 1) {
-    const left = totalRow.getCell(4 + customerIndex * 2);
-    left.border = { ...left.border, right: { style: "medium", color: { argb: "FF047857" } } };
-    const writing = totalRow.getCell(5 + customerIndex * 2);
-    writing.border = { ...writing.border, left: { style: "medium", color: { argb: "FF047857" } } };
+    const customerCount = totalRow.getCell(4 + customerIndex * 2);
+    customerCount.border = {
+      ...customerCount.border,
+      right: { style: "medium", color: { argb: "FF047857" } },
+    };
   }
   totalRow.height = 24;
 

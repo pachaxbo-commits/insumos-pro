@@ -134,9 +134,11 @@ test("the generated file is a real printable Excel workbook", async () => {
   assert.match(String(sheet.getCell("F6").value), /4 kg/);
   assert.equal(sheet.getCell("G6").value, null);
   assert.equal(sheet.getCell("D7").value, 1);
-  assert.equal(sheet.getCell("E7").value, null);
   assert.equal(sheet.getCell("F7").value, 1);
-  assert.equal(sheet.getCell("G7").value, null);
+  assert.equal(sheet.getCell("D7").isMerged, true, "Customer count is centered across its request and notes columns in Excel");
+  assert.equal(sheet.getCell("F7").isMerged, true, "Each customer keeps its own centered count cell");
+  assert.equal(sheet.getCell("E7").master.address, "D7");
+  assert.equal(sheet.getCell("G7").master.address, "F7");
   assert.equal(sheet.getCell("D7").value, 1);
   assert.equal(sheet.getCell("F7").value, 1);
   assert.equal(sheet.getCell("H6").value, 20.25);
@@ -153,6 +155,9 @@ test("the generated file is a real printable Excel workbook", async () => {
   assert.match(printStyles, /break-before:\s*page/);
   assert.match(tableView, /slice\(index \* 2, index \* 2 \+ 2\)/, "Browser print divides customers into readable horizontal pages");
   assert.match(tableView, /cantidad solicitada/i);
+  assert.match(tableView, /PRODUCTOS CON PEDIDO/);
+  assert.equal((tableView.match(/model\.customerLineCounts\[customerIndex\]/g) ?? []).length, 1, "The existing screen footer renders one count per customer");
+  assert.equal((tableView.match(/<tfoot>/g) ?? []).length, 1, "The print layout keeps its existing content without a new summary row");
   assert.doesNotMatch(tableView, /PESO \/ CANT\. REAL|COSTO DE PROVISIÓN POR UNIDAD FÍSICA/);
 });
 
