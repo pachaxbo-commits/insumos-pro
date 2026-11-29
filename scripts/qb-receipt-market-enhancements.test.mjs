@@ -124,15 +124,14 @@ test("the generated file is a real printable Excel workbook", async () => {
   assert.equal(sheet.pageSetup.fitToWidth, 0);
   assert.equal(sheet.pageSetup.fitToHeight, 0);
   assert.equal(sheet.pageSetup.printTitlesColumn, "A:C");
-  assert.match(sheet.pageSetup.printArea, /^A1:N\d+$/);
-  assert.equal(sheet.getCell("M4").value, "PESO / CANT. REAL");
-  assert.equal(sheet.getCell("N4").value, "COSTO DE PROVISIÓN (Bs/UD)");
-  assert.equal(sheet.getCell("N6").value, null);
-  assert.equal(sheet.getCell("M6").value, 3600);
-  assert.equal(sheet.getCell("M6").numFmt, '0.###" kg"');
-  assert.match(String(sheet.getCell("D6").value), /Solicitado 2 kg · Entregado 0 kg · Pendiente 2 kg/);
+  assert.match(sheet.pageSetup.printArea, /^A1:L\d+$/);
+  assert.equal(sheet.getCell("H4").value, "SOLICITADO");
+  assert.equal(sheet.getCell("L4").value, "POR PROVISIONAR");
+  assert.equal(sheet.getCell("M4").value, null);
+  assert.match(String(sheet.getCell("D6").value), /2 kg/);
+  assert.doesNotMatch(String(sheet.getCell("D6").value), /Entregado|Pendiente|Peso real/);
   assert.equal(sheet.getCell("E6").value, null);
-  assert.match(String(sheet.getCell("F6").value), /Solicitado 4 kg · Entregado 0 kg · Pendiente 4 kg/);
+  assert.match(String(sheet.getCell("F6").value), /4 kg/);
   assert.equal(sheet.getCell("G6").value, null);
   assert.equal(sheet.getCell("D7").value, 1);
   assert.equal(sheet.getCell("E7").value, null);
@@ -140,21 +139,21 @@ test("the generated file is a real printable Excel workbook", async () => {
   assert.equal(sheet.getCell("G7").value, null);
   assert.equal(sheet.getCell("D7").value, 1);
   assert.equal(sheet.getCell("F7").value, 1);
+  assert.equal(sheet.getCell("H6").value, 20.25);
   assert.equal(sheet.getCell("L6").value, 10.25);
   assert.ok(sheet.getCell("D6").border.right?.style);
   assert.ok(sheet.getCell("E6").border.left?.style);
   assert.equal(sheet.views[0].state, "frozen");
   assert.equal(sheet.views[0].xSplit, 3);
   assert.equal(sheet.views[0].ySplit, 5);
-  assert.equal(sheet.getColumn(13).width, 16, "Actual measure column remains readable");
-  assert.equal(sheet.getColumn(14).width, 20, "Cost column retains its existing width");
+  assert.equal(sheet.getColumn(12).width, 20, "Provision summary remains readable");
   const printStyles = await read("src/app/(private)/matriz-operativa/mercado/market-sheet-table.module.css");
   const tableView = await read("src/app/(private)/matriz-operativa/mercado/market-sheet-table.tsx");
   assert.match(printStyles, /size:\s*landscape/);
   assert.match(printStyles, /break-before:\s*page/);
   assert.match(tableView, /slice\(index \* 2, index \* 2 \+ 2\)/, "Browser print divides customers into readable horizontal pages");
-  assert.match(tableView, /Peso real entregado/);
-  assert.match(tableView, /Peso preparado/);
+  assert.match(tableView, /cantidad solicitada/i);
+  assert.doesNotMatch(tableView, /PESO \/ CANT\. REAL|COSTO DE PROVISIÓN POR UNIDAD FÍSICA/);
 });
 
 test("the provision sheet keeps fully delivered, partial, and pending lines for all customers", async () => {
@@ -200,7 +199,8 @@ test("the provision sheet keeps fully delivered, partial, and pending lines for 
   assert.equal(sheet.getCell(onionRow, summaryStart + 1).value, 4);
   assert.equal(sheet.getCell(onionRow, summaryStart + 2).value, 0);
   assert.equal(sheet.getCell(onionRow, summaryStart + 4).value, 0);
-  assert.match(String(sheet.getCell(`D${onionRow}`).value), /Pendiente 0 kg/);
+  assert.match(String(sheet.getCell(`D${onionRow}`).value), /4 KG/);
+  assert.doesNotMatch(String(sheet.getCell(`D${onionRow}`).value), /Entregado|Pendiente/);
 });
 
 test("different base-unit snapshots remain separate and never reuse the same stock balance", () => {
@@ -338,17 +338,19 @@ test("delivery display units never relabel an original commercial quantity witho
     await workbook.xlsx.load(buffer);
     const sheet = workbook.getWorksheet("Provisiones");
     assert.ok(sheet);
-    assert.match(String(sheet.getCell("D6").value), /Entregado 1 ARROBA/);
+    assert.match(String(sheet.getCell("D6").value), /2 ARROBA/);
+    assert.doesNotMatch(String(sheet.getCell("D6").value), /Entregado|Pendiente|Peso/);
     const quarterRow = model.rows.findIndex((row) => row.productId === "potato-quarter") + 6;
     assert.match(String(sheet.getCell(`H${quarterRow}`).value), /CUARTILLA/);
-    assert.match(String(sheet.getCell(`H${quarterRow}`).value), /Revisar equivalencia histórica/);
+    assert.match(String(sheet.getCell(`H${quarterRow}`).value), /1 CUARTILLA/);
+    assert.doesNotMatch(String(sheet.getCell(`H${quarterRow}`).value), /Revisar equivalencia histórica/);
     const pepperRow = model.rows.findIndex((row) => row.productId === "pepper") + 6;
-    assert.match(String(sheet.getCell(`F${pepperRow}`).value), /Entregado 8 UNIDAD/);
-    assert.match(String(sheet.getCell(`F${pepperRow}`).value), /Peso real entregado 12 LB/);
+    assert.match(String(sheet.getCell(`F${pepperRow}`).value), /8 UNIDAD/);
+    assert.doesNotMatch(String(sheet.getCell(`F${pepperRow}`).value), /Entregado|Pendiente|Peso real/);
   });
 });
 
-test("the Excel actual measure column keeps measured weight separate and labels its unit", async () => {
+test("the provision workbook hides actual-weight and cost columns while preserving customer units", async () => {
   const weightData = {
     ...data,
     orders: [order("weight-order", "customer-a", "Cliente A", 1)],
@@ -374,15 +376,13 @@ test("the Excel actual measure column keeps measured weight separate and labels 
   await workbook.xlsx.load(await buildMarketWorkbook(model));
   const sheet = workbook.getWorksheet("Provisiones");
   assert.ok(sheet);
-  assert.equal(sheet.getCell("K4").value, "PESO / CANT. REAL");
-  assert.equal(sheet.getCell("K6").value, 5.443108);
-  assert.equal(sheet.getCell("K6").numFmt, '0.###" KG normalizado"');
-  assert.match(String(sheet.getCell("D6").value), /Peso preparado 12 LB/);
-  assert.match(String(sheet.getCell("D6").value), /Peso real entregado 26,455 LB/);
-  assert.equal(sheet.getCell("L6").value, null);
+  assert.equal(sheet.columnCount, 10);
+  assert.match(String(sheet.getCell("D6").value), /8 UNIDAD/);
+  assert.doesNotMatch(JSON.stringify(sheet.getRow(5).values), /PESO|COSTO DE PROVISIÓN/);
+  assert.doesNotMatch(String(sheet.getCell("D6").value), /LB|KG/);
 });
 
-test("provision edits reject grouped writes and preserve a single preparation line's check, note, and version", async () => {
+test("the provision sheet renders requested quantities only while server actions keep grouped-write guards", async () => {
   const source = line("write-order", "UNIDAD", 8, "write");
   const writeLine = {
     orderItemId: source.orderItemId,
@@ -482,11 +482,8 @@ test("provision edits reject grouped writes and preserve a single preparation li
   assert.ok(actualAction.indexOf("if (controlsActualWeight)") < actualAction.indexOf("supabase.rpc("), "weight writes are rejected server-side before RPC");
   assert.ok(actualAction.indexOf("planMarketPreparationWrite(lines ?? [], controlsActualWeight, actualValue)") < actualAction.indexOf("supabase.rpc("), "The grouped-write policy runs before the only RPC call");
   assert.doesNotMatch(actualAction, /for\s*\(/, "The product summary action cannot partially loop over RPC writes");
-  assert.match(table, /row\.controlsActualWeight \? \(/);
-  assert.match(table, /Edita el peso y su unidad original desde Preparación/);
-  assert.match(table, /unidad original no registrada/);
-  assert.match(table, /disabled=\{isSavingActual \|\| row\.unitReviewRequired \|\| row\.lines\.length > 1\}/);
-  assert.match(table, /Fila agrupada: edita cada pedido desde Preparación/);
+  assert.match(table, /formatQuantity\(line\.requestedQuantity\)/);
+  assert.doesNotMatch(table, /row\.actualWeightOrQuantity|PESO \/ CANT\. REAL|COSTO DE PROVISIÓN POR UNIDAD FÍSICA/);
   assert.match(action, /\.\.\.plan\.params/);
   assert.match(matrixData, /preparationDisplayUnitId: String\(prep\?\.display_unit_id \?\? "original"\)/);
   assert.match(matrixRpc, /if v_item\.row_version <> p_expected_version then[\s\S]{0,180}QB_MATRIX_CONFLICT/);

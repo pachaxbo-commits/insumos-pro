@@ -81,6 +81,12 @@ test("el Excel conserva snapshots y reserva costo y margen para la copia interna
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(await buildReceiptWorkbook(receipt, internal));
     const sheet = workbook.worksheets[0];
+    if (!internal) {
+      assert.deepEqual(sheet.getRow(4).values.slice(1), ["Producto", "Cantidad entregada", "Total (Bs)"]);
+      assert.deepEqual(sheet.getRow(5).values.slice(1), ["Pimentón QA", "8 UNIDAD", 80]);
+      assert.equal(sheet.getCell("C6").value, 80);
+      continue;
+    }
     assert.deepEqual(sheet.getRow(5).values.slice(1, 11), [
       "Pimentón QA", 8, "UNIDAD", 8, "UNIDAD", 12, "LIBRA", 5.443108, 10, 80,
     ]);

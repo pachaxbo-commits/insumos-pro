@@ -118,7 +118,6 @@ export default async function MarketPrintPage({
           ) : (
             <MarketSheetTable
               model={model}
-              isAdmin={auth.user.role === "administrador"}
             />
           )}
         </section>

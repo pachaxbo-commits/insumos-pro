@@ -25,6 +25,7 @@ declare
   v_movement_count integer;
   v_lot_count integer;
   v_failed boolean;
+  v_case record;
   v_factor numeric;
 begin
   insert into auth.users(id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data)
@@ -32,6 +33,35 @@ begin
   insert into public.profiles(id, full_name, role, is_active) values (v_user, 'QA Compra Fase 1', 'administrador', true);
   perform set_config('request.jwt.claim.sub', v_user::text, true);
   perform set_config('request.jwt.claims', jsonb_build_object('sub', v_user, 'role', 'authenticated')::text, true);
+
+  for v_case in select * from (values ('TOMATE', 'CAJA', 'KG'),
+    ('PIMENTON ROJO', 'ARROBA', 'UNIDAD')) as fixture(product_name, commercial_label, inventory_label)
+  loop
+    select p.id, u.id, u.symbol, d.code into strict v_product, v_base_unit, v_base_symbol, v_dimension_code
+    from public.products p
+    join public.qb_product_unit_settings s on s.product_id = p.id
+    join public.qb_units u on u.id = coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id)
+    join public.qb_unit_dimensions d on d.id = u.dimension_id
+    where p.name = v_case.product_name and u.symbol = v_case.inventory_label;
+    v_receipt := public.create_qb_warehouse_purchase_draft(
+      current_date, v_product, null, 'commercial_unmeasured', null, null, v_case.commercial_label,
+      2, v_base_unit, v_base_symbol, 0, 0, 20, 40, null, null, null,
+      'QA unidades comerciales', v_dimension_code, jsonb_build_object('commercial_label', v_case.commercial_label));
+    select id, updated_at into strict v_line, v_updated_at
+    from public.qb_merchandise_receipt_lines where receipt_id = v_receipt
+      and source_label = v_case.commercial_label and source_quantity = 2
+      and conversion_factor_to_base = 0 and not actual_base_quantity_recorded;
+    perform public.update_qb_warehouse_purchase_draft(v_line, v_updated_at, 2, 20, null,
+      v_case.commercial_label, null, null, null, 'QA unidades comerciales', 7, v_base_unit);
+    perform public.confirm_qb_warehouse_purchase_draft(v_receipt);
+    if not exists (select 1 from public.qb_merchandise_receipt_lines where id = v_line
+      and source_label = v_case.commercial_label and source_quantity = 2
+      and base_quantity = 7 and base_unit_symbol = v_case.inventory_label
+      and actual_base_quantity_recorded) then
+      raise exception 'La confirmación cambió la unidad comercial %.', v_case.commercial_label;
+    end if;
+    raise notice 'PASS: % permanece %, inventario %.', v_case.product_name, v_case.commercial_label, v_case.inventory_label;
+  end loop;
 
   select product.id, unit.id, unit.symbol, unit.conversion_factor_to_base,
          unit.dimension_id, dimension.code

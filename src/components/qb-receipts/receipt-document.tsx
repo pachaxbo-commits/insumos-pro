@@ -30,6 +30,7 @@ export function ReceiptDocument({
   const isCustomerExport = variant === "customer-export";
   const isDeliveryNote = variant === "delivery-note";
   const isExternalDocument = isCustomerExport || isDeliveryNote;
+  const isSimpleCustomerReceipt = isCustomerExport;
   const showsPrices = !isDeliveryNote;
   const isSingleDeliveryDate = receipt.periodStart === receipt.periodEnd;
   const dateLabel = isDeliveryNote
@@ -145,15 +146,15 @@ export function ReceiptDocument({
 
       <div data-qb-receipt-table className="overflow-x-auto py-5">
         <table
-          className={`w-full text-sm ${isExternalDocument ? "min-w-[760px]" : "min-w-[1040px]"}`}
+          className={`w-full text-sm ${isSimpleCustomerReceipt ? "table-fixed wrap-break-word" : isExternalDocument ? "min-w-[760px]" : "min-w-[1040px]"}`}
         >
           <thead>
             <tr className="border-b text-left text-xs uppercase text-muted-foreground">
               <th className="py-2 pr-3">Producto</th>
               {!isExternalDocument ? <th className="py-2 pr-3">Pedido</th> : null}
-              <th className="py-2 pr-3 text-right">Cantidad comercial</th>
-              <th className="py-2 pr-3 text-right">Entregado (base)</th>
-              <th className="py-2 pr-3 text-right">Peso real</th>
+              <th className="py-2 pr-3 text-right">{isSimpleCustomerReceipt ? "Cantidad entregada" : "Cantidad comercial"}</th>
+              {!isSimpleCustomerReceipt ? <th className="py-2 pr-3 text-right">Entregado (base)</th> : null}
+              {!isSimpleCustomerReceipt ? <th className="py-2 pr-3 text-right">Peso real</th> : null}
               {!isExternalDocument ? (
                 <th className="py-2 pr-3 text-right">{receipt.pricingMode === "line_cost_markup" ? "Costo aplicado por unidad base" : "Venta antes de ajustes"}</th>
               ) : null}
@@ -162,7 +163,7 @@ export function ReceiptDocument({
               ) : null}
               {showsPrices ? (
                 <>
-                  <th className="py-2 pr-3 text-right">Precio unitario</th>
+                  {!isSimpleCustomerReceipt ? <th className="py-2 pr-3 text-right">Precio unitario</th> : null}
                   <th className="py-2 text-right">Total</th>
                 </>
               ) : null}
@@ -171,7 +172,7 @@ export function ReceiptDocument({
           <tbody>
             {receipt.lines.map((line, index) => (
               <tr key={line.id} className="border-b">
-                <td className="py-3 pr-3 font-medium">
+                <td className={`py-3 pr-3 ${isSimpleCustomerReceipt ? "text-base font-bold" : "font-medium"}`}>
                   {index + 1}. {line.productName}
                 </td>
                 {!isExternalDocument ? (
@@ -179,15 +180,15 @@ export function ReceiptDocument({
                     {line.orderReference}
                   </td>
                 ) : null}
-                <td className="py-3 pr-3 text-right">
+                <td className={`py-3 pr-3 text-right ${isSimpleCustomerReceipt ? "text-base font-semibold" : ""}`}>
                   {formatReceiptCommercialQuantity(line)}
                 </td>
-                <td className="py-3 pr-3 text-right">
+                {!isSimpleCustomerReceipt ? <td className="py-3 pr-3 text-right">
                   {formatReceiptDeliveredBaseQuantity(line)}
-                </td>
-                <td className="py-3 pr-3 text-right">
+                </td> : null}
+                {!isSimpleCustomerReceipt ? <td className="py-3 pr-3 text-right">
                   {formatReceiptActualWeight(line)}
-                </td>
+                </td> : null}
                 {!isExternalDocument ? (
                   <td className="py-3 pr-3 text-right">
                     {receipt.pricingMode === "line_cost_markup"
@@ -204,13 +205,13 @@ export function ReceiptDocument({
                 ) : null}
                 {showsPrices ? (
                   <>
-                    <td className="py-3 pr-3 text-right">
+                    {!isSimpleCustomerReceipt ? <td className="py-3 pr-3 text-right">
                       {line.inputMode === "amount_bs"
                         ? `Importe fijo ${money(line.requestedAmountBs)}`
                         : line.finalUnitPrice === null ? "Precio pendiente" : money(line.finalUnitPrice) + "/" + line.baseUnitSymbol}
-                    </td>
+                    </td> : null}
                     <td className="py-3 text-right font-semibold">
-                      {money(line.lineTotal)}
+                      <span className={isSimpleCustomerReceipt ? "text-lg font-extrabold" : undefined}>{money(line.lineTotal)}</span>
                     </td>
                   </>
                 ) : null}

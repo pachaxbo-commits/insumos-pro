@@ -173,11 +173,11 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
         <input type="hidden" name="receipt_id" value={receipt.id} />
         <input type="hidden" name="lines" value={payload} />
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[1380px] text-xs">
+          <table className="w-full min-w-[1450px] text-xs">
             <thead className="sticky top-0 z-10 bg-slate-100 text-left">
               <tr>{[
                 "N°", "Código", "Producto", "UD", "Cantidad comercial", "Peso real", "Dist. %", "Exig. %", "Clima %",
-                "Extra. %", "Factor total %", "Tarifa de costo", "Precio anterior", "Tarifa de venta",
+                "Extra. %", "Factor total %", "Tarifa de costo", "Costo ref. / @", "Precio anterior / @", "Tarifa de venta",
                 "Precio ref. / @", "Costo total Bs", "Venta total Bs", "Utilidad Bs", "Utilidad Bs/UD", "Observación"
               ].map((name) => (
                 <th key={name} className="whitespace-nowrap px-2 py-2 font-semibold">{name}</th>
@@ -190,7 +190,7 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                   const categories = [...new Set(orderLines.map((line) => line.categoryName ?? "Sin categoría"))];
                   return categories.map((category) => <Fragment key={`${order.orderId}:${category}`}>
                     <tr className="bg-slate-50">
-                      <td colSpan={20} className="px-2 py-1.5 font-semibold">
+                      <td colSpan={21} className="px-2 py-1.5 font-semibold">
                         {order.orderReference} · {category}</td></tr>
                     {orderLines.filter((line) => (line.categoryName ?? "Sin categoría") === category)
                       .map((line, index) => {
@@ -201,6 +201,11 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                         const arrobaDisplay = previewUnitSale !== null && line.arrobaFactor !== null
                           ? Number((previewUnitSale * line.arrobaFactor).toFixed(2))
                           : !editable ? line.salePricePerArroba : null;
+                        const costPerArroba = preview?.costBaseUnit !== null && preview?.costBaseUnit !== undefined && line.costArrobaFactor !== null
+                          ? Number((Number(preview.costBaseUnit) * line.costArrobaFactor).toFixed(2))
+                          : !editable && line.costBaseUnitSnapshot !== null && line.costArrobaFactor !== null
+                            ? Number((Number(line.costBaseUnitSnapshot) * line.costArrobaFactor).toFixed(2))
+                            : null;
                         const input = (field: Exclude<keyof Draft, "costTouched">, width = "w-16") =>
                           <input aria-label={`${field} ${line.productName}`} type={field === "notes" ? "text" : "number"}
                             min={field === "notes" ? undefined : 0} step={field === "notes" ? undefined : "any"}
@@ -268,7 +273,11 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                               : null}
                           </td>
                           <td className="px-2 py-1.5 text-right font-mono text-slate-600">
-                            <div>{line.previousSalePrice !== null ? money(line.previousSalePrice) : "Sin venta ant."}</div>
+                            {costPerArroba !== null ? `${money(costPerArroba)} Bs/@` : "Sin equivalencia física"}
+                          </td>
+                          <td className="px-2 py-1.5 text-right font-mono text-slate-600">
+                            <div>{line.previousSalePricePerArroba !== null ? `${money(line.previousSalePricePerArroba)} Bs/@` : "Sin venta ant. /@"}</div>
+                            {line.previousSalePrice !== null ? <div className="font-sans text-[11px] text-slate-500">Última tarifa: {money(line.previousSalePrice)} Bs/{line.baseUnitSymbol}</div> : null}
                             <div className="font-sans text-[11px] text-slate-500">
                               Compra ant.:{" "}
                               {line.previousPurchaseCostReferenceValue !== null

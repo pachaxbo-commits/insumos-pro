@@ -182,7 +182,7 @@ assert.doesNotMatch(
 assert.match(matrix, /moveCustomer/);
 assert.match(
   matrix,
-  /"CHECK INV\.\/ENT\.",\s+"PREPARADO",\s+"ENTREGADO REAL"/,
+  /"CHECK",\s+"PREPARADO",\s+"ENTREGADO REAL"/,
 );
 assert.match(matrix, /"CHECK", "PESO\/CANT\. REAL"/);
 assert.doesNotMatch(matrix, /return \["CANT", "PREP\./);
@@ -240,7 +240,8 @@ assert.match(matrix, /quantityLabel=\{stage === "preparacion"/);
 assert.match(matrix, />\s*Peso real \(opcional\)\s*</);
 assert.doesNotMatch(matrix, /<option value="source">/);
 assert.doesNotMatch(matrix, /preparationActualWeightKg:\s*requestedWeightInKilograms/);
-assert.match(matrix, /Peso real informativo/);
+assert.match(matrix, /label={`Cantidad comercial de \$\{label\.toLowerCase\(\)\}`}/);
+assert.match(matrix, /onWeightChange\(value, selectedWeightUnit \?\? null\)/);
 assert.doesNotMatch(
   matrix,
   /const canMarkPreparationComplete = line\.controlsActualWeight/,
@@ -298,7 +299,7 @@ assert.match(
   matrix,
   /TOTALES POR CLIENTE[\s\S]*customerDividerClass\(group\.id === focusedCustomerId\)/,
 );
-assert.match(matrix, /Sugerido por Preparación · confirma lo realmente entregado/);
+assert.match(matrix, /applyAutomaticDeliveryValues\(data\.lines\)/);
 assert.match(matrix, /mergeServerLines/);
 assert.match(matrix, /const deliveryDisabled = !editable/);
 assert.doesNotMatch(

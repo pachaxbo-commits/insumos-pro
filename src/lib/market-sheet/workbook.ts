@@ -53,7 +53,7 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
   });
   sheet.properties.showGridLines = false;
 
-  const lastColumn = 10 + model.customers.length * 2;
+  const lastColumn = 8 + model.customers.length * 2;
   const lastColumnLetter = columnLetter(lastColumn);
   sheet.mergeCells(`A1:${lastColumnLetter}1`);
   sheet.getCell("A1").value = "QB INSUMOS · HOJA DE PROVISIÓN";
@@ -77,7 +77,7 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
 
   sheet.mergeCells(`A3:${lastColumnLetter}3`);
   sheet.getCell("A3").value =
-    "Cada cliente muestra solicitado, entregado y pendiente. Solo se compara stock cuando la unidad base es inequívoca.";
+    "Cada cliente muestra únicamente la cantidad solicitada. El resumen físico compara entregas, pendientes y stock en la unidad base.";
   sheet.getCell("A3").font = { size: 9, color: { argb: "FF64748B" } };
   sheet.getCell("A3").alignment = { horizontal: "center" };
 
@@ -85,14 +85,12 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
     "CÓDIGO",
     "DESCRIPCIÓN",
     "UD",
-    ...model.customers.flatMap(() => ["SOLICITADO · ENTREGADO · PENDIENTE", "NOTAS"]),
+    ...model.customers.flatMap(() => ["SOLICITADO", "NOTAS"]),
     "SOLICITADO",
     "ENTREGADO",
     "PENDIENTE",
     "STOCK DISPONIBLE",
     "POR PROVISIONAR",
-    "PESO / CANT. REAL",
-    "COSTO DE PROVISIÓN (Bs/UD)",
   ];
   const customerFirstColumns = model.customers.map((customer, index) => {
     const firstColumn = 4 + index * 2;
@@ -156,27 +154,7 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
       item.unit,
       ...item.customerLines.flatMap((customerLines) => [
         customerLines.map((line) => {
-          const pending = line.pendingBaseQuantity === null
-            ? "Revisar conversión"
-            : `${quantityText(line.pendingBaseQuantity)} ${item.unit}`;
-          const delivered = `Entregado ${quantityText(line.deliveredDisplayQuantity)} ${line.deliveredUnitLabel}` +
-            (line.deliveredWeightValue !== null && line.deliveredWeightUnitSymbol
-              ? ` · Peso real entregado ${quantityText(line.deliveredWeightValue)} ${line.deliveredWeightUnitSymbol}`
-              : line.deliveredWeightKg === null
-                ? ""
-                : ` · Peso real entregado ${quantityText(line.deliveredWeightKg)} KG (normalizado; unidad original no registrada)`);
-          const preparedWeight = line.actualWeightValue !== null && line.actualWeightUnitSymbol
-            ? `Peso preparado ${quantityText(line.actualWeightValue)} ${line.actualWeightUnitSymbol}`
-            : line.actualWeightKg === null
-              ? ""
-              : `Peso preparado ${quantityText(line.actualWeightKg)} KG (normalizado; unidad original no registrada)`;
-          return [
-            `Solicitado ${quantityText(line.requestedQuantity)} ${line.requestedUnitLabel}`,
-            delivered,
-            preparedWeight,
-            `Pendiente ${pending}`,
-            line.deliveredDisplayWarning,
-          ].filter(Boolean).join(" · ");
+          return `${quantityText(line.requestedQuantity)} ${line.requestedUnitLabel}`;
         }).join("\n"),
         null,
       ]),
@@ -185,12 +163,9 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
       item.pendingTotal ?? "Revisar conversión",
       item.stockAvailable ?? "Revisar unidad",
       item.toProvision ?? "Revisar unidad",
-      item.actualWeightOrQuantity ?? "—",
-      item.provisionCostUnit ?? null,
     ];
     const longestCustomerBreakdown = Math.max(1, ...item.customerLines.map((customerLines) => customerLines.length));
     row.height = Math.max(24, longestCustomerBreakdown * 42);
-    row.getCell(lastColumn).value = item.provisionCostUnit ?? null;
     row.eachCell({ includeEmpty: true }, (cell, column) => {
       cell.fill = {
         type: "pattern",
@@ -203,13 +178,7 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
         vertical: "middle",
         wrapText: column === 2,
       };
-      const realColumn = summaryStartColumn + 5;
       if (column >= summaryStartColumn) cell.numFmt = "0.###";
-      if (column === realColumn && typeof cell.value === "number") {
-        const unit = item.controlsActualWeight ? "KG normalizado" : item.unit;
-        const escapedUnit = unit.replace(/"/g, '""');
-        cell.numFmt = `0.###" ${escapedUnit}"`;
-      }
       if (column >= 4 && column < 4 + model.customers.length * 2) {
         cell.alignment = { horizontal: "left", vertical: "top", wrapText: true };
       }
@@ -264,10 +233,8 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
     sheet.getColumn(5 + index * 2).width = 12;
   }
   for (let column = summaryStartColumn; column <= lastColumn; column += 1) {
-    sheet.getColumn(column).width = column === lastColumn ? 20 : 13;
+    sheet.getColumn(column).width = column === lastColumn ? 20 : column === lastColumn - 1 ? 16 : 13;
   }
-  sheet.getColumn(lastColumn - 1).width = 16;
-  sheet.getColumn(lastColumn).width = 20;
   sheet.autoFilter = {
     from: { row: 5, column: 1 },
     to: { row: totalRowNumber - 1, column: lastColumn },

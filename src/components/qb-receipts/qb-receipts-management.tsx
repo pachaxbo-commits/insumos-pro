@@ -858,7 +858,7 @@ function DraftEditor({
                           </div>
                           <div>
                             <p className="font-medium text-foreground">Precio base anterior</p>
-                            <p>{line.previousSalePrice !== null ? money(line.previousSalePrice) : line.previousBasePricePerArroba !== null ? `${money(line.previousBasePricePerArroba)} por arroba` : line.previousBasePrice !== null ? money(line.previousBasePrice) : "Sin precio anterior"}</p>
+                            <p>{line.previousSalePricePerArroba !== null ? `${money(line.previousSalePricePerArroba)} por arroba` : line.previousSalePrice !== null ? money(line.previousSalePrice) : line.previousBasePrice !== null ? money(line.previousBasePrice) : "Sin precio anterior"}</p>
                           </div>
                           {line.inputMode === "quantity" && matchesCurrentPrice ? (
                             <p className="font-medium text-emerald-700 sm:col-span-2 lg:col-span-3">
