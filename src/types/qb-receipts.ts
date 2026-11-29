@@ -46,6 +46,7 @@ export type QbReceiptLine = {
   previousSalePrice: number | null;
   salePricePerArroba: number | null;
   arrobaFactor: number | null;
+  costArrobaFactor: number | null;
   arrobaReferenceIssue?: string | null;
   purchaseCostTotal: number | null;
   costBaseUnitSnapshot: string | null;

@@ -201,10 +201,10 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                         const arrobaDisplay = previewUnitSale !== null && line.arrobaFactor !== null
                           ? Number((previewUnitSale * line.arrobaFactor).toFixed(2))
                           : !editable ? line.salePricePerArroba : null;
-                        const costPerArroba = preview?.costBaseUnit !== null && preview?.costBaseUnit !== undefined && line.arrobaFactor !== null
-                          ? Number((Number(preview.costBaseUnit) * line.arrobaFactor).toFixed(2))
-                          : !editable && line.costBaseUnitSnapshot !== null && line.arrobaFactor !== null
-                            ? Number((Number(line.costBaseUnitSnapshot) * line.arrobaFactor).toFixed(2))
+                        const costPerArroba = preview?.costBaseUnit !== null && preview?.costBaseUnit !== undefined && line.costArrobaFactor !== null
+                          ? Number((Number(preview.costBaseUnit) * line.costArrobaFactor).toFixed(2))
+                          : !editable && line.costBaseUnitSnapshot !== null && line.costArrobaFactor !== null
+                            ? Number((Number(line.costBaseUnitSnapshot) * line.costArrobaFactor).toFixed(2))
                             : null;
                         const input = (field: Exclude<keyof Draft, "costTouched">, width = "w-16") =>
                           <input aria-label={`${field} ${line.productName}`} type={field === "notes" ? "text" : "number"}

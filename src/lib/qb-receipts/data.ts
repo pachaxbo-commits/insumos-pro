@@ -324,7 +324,11 @@ function attachPreviousPrices(receipts: QbReceipt[]) {
           `${receipt.customerId}:${line.productId}`,
           {
             basePrice: line.basePriceUsed ?? prev?.basePrice ?? 0,
-            perArroba: line.salePricePerArroba ?? prev?.perArroba ?? null,
+            perArroba: receipt.pricingMode === "line_cost_markup"
+              ? line.saleTotalPrecise !== null && line.deliveredBaseQuantity > 0 && line.arrobaFactor !== null
+                ? Number(line.saleTotalPrecise) / line.deliveredBaseQuantity * line.arrobaFactor
+                : null
+              : line.salePricePerArroba,
             salePrice:
               salePrice ?? prev?.salePrice ?? (line.basePriceUsed ?? 0),
           },
@@ -592,6 +596,14 @@ async function getReceiptParts(
         measuredKilograms: measuredKg,
         deliveredQuantity: deliveredBase,
       });
+      const costUnit = row.base_unit_id ? unitById.get(row.base_unit_id) : undefined;
+      const costArrobaFactor = resolveReceiptArrobaFactor({
+        isArroba: (costUnit?.symbol ?? row.base_unit_symbol).trim().toUpperCase() === "ARROBA",
+        arrobaKilograms: arrobaKg,
+        unitKilograms: resolveWeightFactor(costUnit, weightDimensionId),
+        measuredKilograms: measuredKg,
+        deliveredQuantity: deliveredBase,
+      });
       const fifoContext = fifoContextByLine.get(row.id);
       items.push({
         id: row.id,
@@ -645,6 +657,7 @@ async function getReceiptParts(
           weightDimensionId,
         ),
         arrobaFactor,
+        costArrobaFactor,
         arrobaReferenceIssue: arrobaFactor !== null ? null
           : arrobaKg === null || deliveredBase <= 0 ? "Revisar unidad"
           : "Falta peso real",
@@ -859,6 +872,7 @@ function mapSupervisorReceiptLine(row: SupervisorReceiptLineRow): QbReceiptLine 
     previousSalePrice: null,
     salePricePerArroba: null,
     arrobaFactor: null,
+    costArrobaFactor: null,
     purchaseCostTotal: null,
     costBaseUnitSnapshot: null,
     costTotalPrecise: null,
