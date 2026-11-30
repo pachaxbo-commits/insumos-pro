@@ -63,8 +63,8 @@ export function resolveReceiptArrobaFactor(input: {
   measuredKilograms: number | null;
   deliveredQuantity: number;
 }): number | null {
-  if (input.isArroba) return 1;
   if (input.arrobaKilograms === null || input.arrobaKilograms <= 0) return null;
+  if (input.isArroba) return 1;
   if (input.unitKilograms !== null && input.unitKilograms > 0) {
     return input.arrobaKilograms / input.unitKilograms;
   }

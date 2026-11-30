@@ -189,6 +189,13 @@ test("tarifa directa por arroba conserva su importe y exige la unidad canónica"
   assert.equal(directFactor, 1);
   assert.equal(Number((70 * directFactor).toFixed(2)), 70); // costo ref. directo, no costo FIFO ni venta
   assert.equal(Number((95 * directFactor).toFixed(2)), 95); // tarifa de venta directa por arroba
+  assert.equal(resolveReceiptArrobaFactor({
+    isArroba: true,
+    arrobaKilograms: null,
+    unitKilograms: null,
+    measuredKilograms: null,
+    deliveredQuantity: 1,
+  }), null);
   assert.equal(isCanonicalReceiptArrobaUnit("arroba-id", "arroba-id"), true);
   assert.equal(isCanonicalReceiptArrobaUnit("legacy-arroba-label", "arroba-id"), false);
   assert.equal(resolveReceiptArrobaFactor({
