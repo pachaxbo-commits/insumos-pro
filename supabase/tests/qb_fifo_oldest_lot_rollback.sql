@@ -151,15 +151,15 @@ from public.qb_product_allowed_units allowed
 where allowed.product_id = '00000000-0000-4000-8000-00000000c001'
   and allowed.usage_context = 'pedido' and allowed.is_default = true;
 select public.save_qb_matrix_delivery_origin_with_unit(
-  '00000000-0000-4000-8000-00000000f101', 0, 3, 9, true, null, 'original',
-  '1 kg faltante; 3 kg de compra externa', 6, 0, 3, 0, true, 'qa-delivery-line-001');
+  '00000000-0000-4000-8000-00000000f101', 0, 0, 9, true, null, 'original',
+  'Entrega QA de 9 kg con stock suficiente', 9, 0, 0, 0, true, 'qa-delivery-line-001');
 select public.confirm_qb_matrix_delivery(
   '00000000-0000-4000-8000-00000000e101',
   (select updated_at from public.qb_orders where id = '00000000-0000-4000-8000-00000000e101'),
   'qa-delivery-confirm-001');
 do $$ begin
-  if (select stock_current from public.products where id = '00000000-0000-4000-8000-00000000c001') <> 4 then
-    raise exception 'Mixed delivery did not deduct only its warehouse quantity';
+  if (select stock_current from public.products where id = '00000000-0000-4000-8000-00000000c001') <> 1 then
+    raise exception 'Automatic delivery should consume all 9 KG available from the 10 KG stock';
   end if;
   if (select status from public.qb_orders where id = '00000000-0000-4000-8000-00000000e101') <>
     'entregado_pendiente_recibo' then
@@ -176,7 +176,7 @@ do $$ begin
         and consumption.cost_status = 'known'
         and consumption.quantity_consumed = 5
         and lot.source_receipt_movement_id = (select id from public.qb_merchandise_receipt_movements where line_id = '00000000-0000-4000-8000-00000000f001')) <> 1
-    or (select count(*) from public.inventory_lot_consumptions consumption join public.inventory_lots lot on lot.id = consumption.lot_id where consumption.delivery_movement_id in (select id from public.qb_order_delivery_movements where order_id = '00000000-0000-4000-8000-00000000e101') and consumption.cost_status = 'known' and consumption.quantity_consumed = 1 and lot.source_receipt_movement_id = (select id from public.qb_merchandise_receipt_movements where line_id = '00000000-0000-4000-8000-00000000f002')) <> 1 then
+    or (select count(*) from public.inventory_lot_consumptions consumption join public.inventory_lots lot on lot.id = consumption.lot_id where consumption.delivery_movement_id in (select id from public.qb_order_delivery_movements where order_id = '00000000-0000-4000-8000-00000000e101') and consumption.cost_status = 'known' and consumption.quantity_consumed = 4 and lot.source_receipt_movement_id = (select id from public.qb_merchandise_receipt_movements where line_id = '00000000-0000-4000-8000-00000000f002')) <> 1 then
     raise exception 'FIFO did not consume the oldest lot first';
   end if;
   if (select lot.remaining_quantity from public.inventory_lots lot
@@ -184,8 +184,14 @@ do $$ begin
         where line_id = '00000000-0000-4000-8000-00000000f001')) <> 0
     or (select lot.remaining_quantity from public.inventory_lots lot
       where lot.source_receipt_movement_id = (select id from public.qb_merchandise_receipt_movements
-        where line_id = '00000000-0000-4000-8000-00000000f002')) <> 4 then
+        where line_id = '00000000-0000-4000-8000-00000000f002')) <> 1 then
     raise exception 'FIFO did not consume the oldest lot before the newer lot';
+  end if;
+  if (select warehouse_base_quantity from public.qb_order_delivery_movements
+      where order_id = '00000000-0000-4000-8000-00000000e101') <> 9
+    or exists (select 1 from public.qb_same_day_reconciliation_requests
+      where order_id = '00000000-0000-4000-8000-00000000e101') then
+    raise exception 'Automatic origin snapshot did not reflect all 9 KG consumed from available stock';
   end if;
 end $$;
 
