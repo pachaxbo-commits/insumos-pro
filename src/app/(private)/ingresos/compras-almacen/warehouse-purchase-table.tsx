@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 import { createQbMerchandiseReceiptAction } from "@/lib/qb-ingresos/actions";
-import { annulWarehousePurchaseDraftAction, confirmWarehousePurchaseAction, updateWarehousePurchaseAction } from "@/lib/warehouse-purchases/actions";
+import { annulWarehousePurchaseDraftAction, confirmWarehousePurchaseAction, rectifyConfirmedWarehousePurchaseAction, updateWarehousePurchaseAction } from "@/lib/warehouse-purchases/actions";
 import type { WarehouseOperatingExpense, WarehousePurchase } from "@/lib/warehouse-purchases/data";
 import { autoReferencePriceFromPurchaseUnit, purchaseTotal } from "@/lib/warehouse-purchases/model";
 import { getUnmeasuredWarehousePurchaseOptions, getWarehousePurchaseUnits } from "@/lib/warehouse-purchases/allowed-units";
@@ -22,9 +22,9 @@ type Draft = { id: number; productId: string; purchaseOptionId: string; commerci
 const newDraft = (id: number): Draft => ({ id, productId: "", purchaseOptionId: "", commercialLabel: "", quantity: "", unitPrice: "", referenceUnitId: "", referencePrice: "", referenceMode: "auto", notes: "" });
 const money = (value: number | null) => value === null ? "—" : new Intl.NumberFormat("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 
-export function WarehousePurchaseTable({ date, rows, expenses, products, units, allowedUnits, presentations, canManage, canConfigureUnits, showExpenses }: {
+export function WarehousePurchaseTable({ date, rows, expenses, products, units, allowedUnits, presentations, canManage, canRectifyConfirmed, canConfigureUnits, showExpenses }: {
   date: string; rows: WarehousePurchase[]; expenses: WarehouseOperatingExpense[]; products: Product[]; units: Unit[];
-  allowedUnits: AllowedUnit[]; presentations: Presentation[]; canManage: boolean; canConfigureUnits: boolean; showExpenses: boolean;
+  allowedUnits: AllowedUnit[]; presentations: Presentation[]; canManage: boolean; canRectifyConfirmed: boolean; canConfigureUnits: boolean; showExpenses: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -180,7 +180,7 @@ export function WarehousePurchaseTable({ date, rows, expenses, products, units, 
               const options = purchaseOptionsFor(row.productId).filter((option) => option.allowedUnitId !== null)
                 .map((option) => ({ id: option.allowedUnitId as string, label: purchaseOptionLabel(option.id, row.productId) }));
               if (row.allowedUnitId && !options.some((option) => option.id === row.allowedUnitId)) options.push({ id: row.allowedUnitId, label: row.unitLabel });
-              return <FragmentRow key={`${row.id}:${row.updatedAt}`} row={row} index={index} productColor={products.find((product) => product.id === row.productId)?.matrixColor ?? null} units={units} purchaseOptions={options} referenceUnits={referenceUnits} pending={pending} canManage={canManage} showFinancialTotals={showExpenses} onUpdate={updatePurchase} onConfirm={setConfirmId} onAnnul={annulPurchase} />;
+              return <FragmentRow key={`${row.id}:${row.updatedAt}`} row={row} index={index} productColor={products.find((product) => product.id === row.productId)?.matrixColor ?? null} products={products} units={units} allowedUnits={allowedUnits} presentations={presentations} purchaseOptions={options} referenceUnits={referenceUnits} pending={pending} canManage={canManage} canRectifyConfirmed={canRectifyConfirmed} showFinancialTotals={showExpenses} onUpdate={updatePurchase} onConfirm={setConfirmId} onAnnul={annulPurchase} onRectified={(text) => setMessage({ text, success: true })} />;
             })}
             {drafts.map((draft, index) => {
               const product = products.find((item) => item.id === draft.productId);
@@ -287,19 +287,24 @@ type PurchaseEdit = {
   effectiveUnitId: string;
 };
 
-function FragmentRow({ row, index, productColor, units, purchaseOptions, referenceUnits, pending, canManage, showFinancialTotals, onUpdate, onConfirm, onAnnul }: {
+function FragmentRow({ row, index, productColor, products, units, allowedUnits, presentations, purchaseOptions, referenceUnits, pending, canManage, canRectifyConfirmed, showFinancialTotals, onUpdate, onConfirm, onAnnul, onRectified }: {
   row: WarehousePurchase;
   index: number;
   productColor: string | null;
+  products: Product[];
   units: Unit[];
+  allowedUnits: AllowedUnit[];
+  presentations: Presentation[];
   purchaseOptions: Array<{ id: string; label: string }>;
   referenceUnits: Unit[];
   pending: boolean;
   canManage: boolean;
+  canRectifyConfirmed: boolean;
   showFinancialTotals: boolean;
   onUpdate: (event: React.FormEvent<HTMLFormElement>) => void;
   onConfirm: (id: string) => void;
   onAnnul: (id: string) => void;
+  onRectified: (message: string) => void;
 }) {
   const formId = `edit-purchase-${row.id}`;
   const baseUnit = units.find((unit) => unit.id === row.baseUnitId);
@@ -321,6 +326,7 @@ function FragmentRow({ row, index, productColor, units, purchaseOptions, referen
     effectiveUnitId: row.baseUnitId,
   };
   const [edit, setEdit] = useState(initialEdit);
+  const [rectificationOpen, setRectificationOpen] = useState(false);
   const savedAt = row.updatedAt;
   const changed = JSON.stringify(edit) !== JSON.stringify(initialEdit);
   const total = purchaseTotal(Number(edit.quantity || 0), Number(edit.unitCost || 0));
@@ -334,7 +340,7 @@ function FragmentRow({ row, index, productColor, units, purchaseOptions, referen
       effectiveQuantity: current.effectiveQuantity && nextUnit ? String(quantityInBase / nextUnit.factorToBase) : current.effectiveQuantity }));
   }
 
-  return <tr className="border-t align-top">
+  const rowCells = <>
     <td className="border-r p-2">{index + 1}</td>
     <td style={productColor ? { borderLeft: `4px solid ${productColor}`, backgroundColor: `color-mix(in srgb, ${productColor} 16%, white)` } : undefined} className="border-r p-2 font-medium text-slate-950 print:[print-color-adjust:exact]">{row.productName}</td>
     <td className="border-r p-2">
@@ -364,13 +370,117 @@ function FragmentRow({ row, index, productColor, units, purchaseOptions, referen
         <input type="hidden" name="expected_updated_at" value={savedAt} />
         <input type="hidden" name="reference_price_origin" value={edit.referenceOrigin} />
       </form>
-      <span className="block text-xs font-medium">{isDraft ? "Borrador" : "Confirmado · bloqueado"}</span>
+      <span className="block text-xs font-medium">{isDraft ? "Borrador" : "Confirmado · protegido"}</span>
       {isDraft && canManage ? <div className="mt-1 flex flex-wrap gap-1">
         <button form={formId} type="submit" disabled={pending || !changed || !edit.quantity || !edit.unitCost || ((edit.allowedUnitId === UNMEASURED_COMMERCIAL) && !edit.commercialLabel.trim())} className="rounded-md bg-emerald-800 px-2 py-1.5 text-xs text-white disabled:opacity-50">Guardar</button>
         <button type="button" disabled={!changed || pending} onClick={() => setEdit(initialEdit)} className="rounded-md border px-2 py-1.5 text-xs disabled:opacity-50">Descartar</button>
         <button type="button" disabled={pending} onClick={() => onAnnul(row.receiptId)} className="rounded-md border border-rose-300 px-2 py-1.5 text-xs text-rose-800">Anular borrador</button>
         {row.actualBaseQuantityRecorded ? <button type="button" disabled={pending || changed} onClick={() => onConfirm(row.receiptId)} className="rounded-md border border-emerald-800 px-2 py-1.5 text-xs text-emerald-900 disabled:opacity-50">Confirmar ingreso</button> : <span className="w-full text-[11px] text-amber-800">Mide la cantidad efectiva antes de confirmar.</span>}
       </div> : null}
+      {!isDraft && canRectifyConfirmed ? <button type="button" onClick={() => setRectificationOpen((open) => !open)} aria-expanded={rectificationOpen} className="mt-1 rounded-md border border-amber-700 px-2 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-50 print:hidden">{rectificationOpen ? "Cerrar rectificación" : "Rectificar con auditoría"}</button> : null}
     </td>
-  </tr>;
+  </>;
+  return <>
+    <tr className="border-t align-top">{rowCells}</tr>
+    {!isDraft && canRectifyConfirmed && rectificationOpen ? <tr className="border-t bg-amber-50/60 print:hidden"><td colSpan={showFinancialTotals ? 11 : 10} className="p-3">
+      <ConfirmedPurchaseRectification row={row} products={products} units={units} allowedUnits={allowedUnits} presentations={presentations} onClose={() => setRectificationOpen(false)} onSuccess={onRectified} />
+    </td></tr> : null}
+  </>;
+}
+
+function ConfirmedPurchaseRectification({ row, products, units, allowedUnits, presentations, onClose, onSuccess }: {
+  row: WarehousePurchase; products: Product[]; units: Unit[]; allowedUnits: AllowedUnit[];
+  presentations: Presentation[]; onClose: () => void; onSuccess: (message: string) => void;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+  const [productId, setProductId] = useState(row.productId);
+  const [sourceQuantity, setSourceQuantity] = useState(String(row.quantity));
+  const [unitCost, setUnitCost] = useState(String(row.unitPrice ?? 0));
+  const [allowedUnitId, setAllowedUnitId] = useState(row.allowedUnitId ?? "");
+  const [commercialLabel, setCommercialLabel] = useState(row.sourceKind === "commercial_unmeasured" ? row.unitLabel : "");
+  const [effectiveQuantity, setEffectiveQuantity] = useState(row.actualBaseQuantityRecorded ? String(row.baseQuantity) : "");
+  const [effectiveUnitId, setEffectiveUnitId] = useState(row.baseUnitId);
+  const [referenceUnitId, setReferenceUnitId] = useState(row.referenceUnitId ?? "");
+  const [referencePrice, setReferencePrice] = useState(row.referencePrice === null ? "" : String(row.referencePrice));
+  const [referenceOrigin, setReferenceOrigin] = useState<"manual" | "calculated" | "">(row.referencePriceOrigin ?? "");
+  const [notes, setNotes] = useState(row.notes);
+
+  const product = products.find((item) => item.id === productId);
+  const options = product ? getWarehousePurchaseUnits({
+    productId, baseUnitId: product.baseUnitId, baseDimensionId: product.baseDimensionId,
+    baseDimensionCode: product.baseDimensionCode, baseFactorToBase: product.baseFactorToBase,
+    allowedUnits, units, presentations,
+  }).filter((option) => option.allowedUnitId !== null).map((option) => {
+    const unit = units.find((item) => item.id === option.unitId);
+    const presentation = presentations.find((item) => item.id === option.presentationId);
+    const unitName = allowedUnits.find((item) => item.id === option.allowedUnitId);
+    const label = unit ? `${unit.name} (${unit.symbol})` : presentation ? `${presentation.name} (${presentation.symbol})` : unitName?.id ?? "Unidad configurada";
+    return { id: option.allowedUnitId!, label };
+  }) : [];
+  const physicalUnits = product ? units.filter((unit) => unit.isActive && unit.dimensionId === product.baseDimensionId &&
+    unit.factorToBase > 0 && Number.isFinite(unit.factorToBase) &&
+    (product.baseDimensionCode !== "legacy_dump" || unit.id === product.baseUnitId)) : [];
+  const referenceUnits = product ? units.filter((unit) => unit.isActive && unit.dimensionId === product.baseDimensionId) : [];
+  const usesUnmeasuredPresentation = !allowedUnitId;
+
+  function changeProduct(nextProductId: string) {
+    const nextProduct = products.find((item) => item.id === nextProductId);
+    const nextOptions = nextProduct ? getWarehousePurchaseUnits({
+      productId: nextProductId, baseUnitId: nextProduct.baseUnitId, baseDimensionId: nextProduct.baseDimensionId,
+      baseDimensionCode: nextProduct.baseDimensionCode, baseFactorToBase: nextProduct.baseFactorToBase,
+      allowedUnits, units, presentations,
+    }).filter((option) => option.allowedUnitId !== null) : [];
+    const baseUnitId = nextProduct?.baseUnitId ?? "";
+    setProductId(nextProductId);
+    setAllowedUnitId(nextOptions[0]?.allowedUnitId ?? "");
+    setCommercialLabel("");
+    setEffectiveQuantity("");
+    setEffectiveUnitId(baseUnitId);
+    setReferenceUnitId("");
+    setReferencePrice("");
+    setReferenceOrigin("");
+  }
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    form.set("idempotency_key", crypto.randomUUID());
+    startTransition(async () => {
+      const result = await rectifyConfirmedWarehousePurchaseAction(form);
+      if (!result.success) { setMessage(result.message); return; }
+      onSuccess(result.message);
+      router.refresh();
+      onClose();
+    });
+  }
+
+  return <form onSubmit={submit} className="rounded-xl border border-amber-300 bg-white p-4" aria-label={`Rectificación de ${row.productName}`}>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><h3 className="font-semibold text-slate-950">Rectificación auditada de compra confirmada</h3>
+        <p className="mt-1 max-w-4xl text-xs text-slate-700">Conserva los movimientos antiguos y registra su compensación. Solo procede si el lote sigue íntegro, sin consumos, conciliaciones ni recibos ligados. Compras con dependencias requieren un procedimiento compensatorio aparte.</p>
+      </div><button type="button" onClick={onClose} className="rounded-md border px-2 py-1 text-xs">Cancelar</button>
+    </div>
+    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <label className="text-xs font-medium">Producto<select name="product_id" value={productId} onChange={(event) => changeProduct(event.target.value)} className="mt-1 w-full rounded-md border px-2 py-2">{products.filter((item) => item.hasPhysicalBase).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label className="text-xs font-medium">Unidad comercial<select name="allowed_unit_id" value={allowedUnitId} onChange={(event) => setAllowedUnitId(event.target.value)} className="mt-1 w-full rounded-md border px-2 py-2"><option value="">Presentación sin equivalencia</option>{options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
+      {usesUnmeasuredPresentation ? <label className="text-xs font-medium">Etiqueta comercial<input name="commercial_label" required value={commercialLabel} onChange={(event) => setCommercialLabel(event.target.value)} maxLength={120} className="mt-1 w-full rounded-md border px-2 py-2" /></label> : <input type="hidden" name="commercial_label" value="" />}
+      <label className="text-xs font-medium">Cantidad comercial<input name="source_quantity" type="number" min="0.000001" step="any" required value={sourceQuantity} onChange={(event) => setSourceQuantity(event.target.value)} className="mt-1 w-full rounded-md border px-2 py-2" /></label>
+      <label className="text-xs font-medium">Costo unitario Bs<input name="unit_cost" type="number" min="0" step="any" required value={unitCost} onChange={(event) => setUnitCost(event.target.value)} className="mt-1 w-full rounded-md border px-2 py-2" /></label>
+      <label className="text-xs font-medium">Cantidad física corregida<input name="effective_quantity" type="number" min="0.000001" step="any" required={usesUnmeasuredPresentation} value={effectiveQuantity} onChange={(event) => setEffectiveQuantity(event.target.value)} placeholder={usesUnmeasuredPresentation ? "Requerida" : "Usar equivalencia configurada"} className="mt-1 w-full rounded-md border px-2 py-2" /></label>
+      <label className="text-xs font-medium">Unidad física<select value={effectiveUnitId} onChange={(event) => setEffectiveUnitId(event.target.value)} className="mt-1 w-full rounded-md border px-2 py-2"><option value="">Sin cantidad física manual</option>{physicalUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select><input type="hidden" name="effective_unit_id" value={effectiveQuantity ? effectiveUnitId : ""} /></label>
+      <label className="text-xs font-medium">Unidad precio referencial<select name="reference_unit_id" value={referenceUnitId} onChange={(event) => { setReferenceUnitId(event.target.value); setReferenceOrigin(referencePrice ? "manual" : ""); }} className="mt-1 w-full rounded-md border px-2 py-2"><option value="">Sin unidad</option>{referenceUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select></label>
+      <label className="text-xs font-medium">Precio referencial<input name="reference_price" type="number" min="0" step="any" value={referencePrice} onChange={(event) => { setReferencePrice(event.target.value); setReferenceOrigin(event.target.value ? "manual" : ""); }} className="mt-1 w-full rounded-md border px-2 py-2" /></label>
+      <label className="text-xs font-medium">Origen del precio<select value={referenceOrigin} onChange={(event) => setReferenceOrigin(event.target.value as "manual" | "calculated" | "")} className="mt-1 w-full rounded-md border px-2 py-2"><option value="">Sin precio</option><option value="manual">Manual</option><option value="calculated">Calculado</option></select></label>
+      <label className="text-xs font-medium sm:col-span-2">Observaciones<textarea name="notes" maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1 w-full rounded-md border px-2 py-2" /></label>
+      <label className="text-xs font-medium sm:col-span-2">Motivo obligatorio<textarea name="reason" minLength={8} maxLength={500} required placeholder="Explica por qué debe corregirse la compra" className="mt-1 w-full rounded-md border px-2 py-2" /></label>
+    </div>
+    <input type="hidden" name="id" value={row.id} />
+    <input type="hidden" name="expected_updated_at" value={row.updatedAt} />
+    <input type="hidden" name="reference_price_origin" value={referencePrice ? referenceOrigin : ""} />
+    <p className="mt-2 text-xs text-slate-600">Costo comercial estimado: Bs {(Number(sourceQuantity) * Number(unitCost)).toFixed(2)}. La corrección no cambia recibos emitidos y se bloquea si existen movimientos posteriores incompatibles.</p>
+    {message ? <p role="alert" className="mt-2 rounded-md bg-rose-50 p-2 text-sm text-rose-900">{message}</p> : null}
+    <button type="submit" disabled={pending} className="mt-3 rounded-md bg-amber-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Guardando…" : "Confirmar rectificación auditada"}</button>
+  </form>;
 }
