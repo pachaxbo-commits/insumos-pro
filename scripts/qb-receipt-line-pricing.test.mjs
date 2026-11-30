@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { calculateReceiptLine, isCanonicalReceiptArrobaUnit, isUnconfirmedDefaultReceiptCost, resolveReceiptArrobaFactor, resolveReceiptPricingUnit, sumReceiptAmounts, summarizeReceipts } from
+import { calculateReceiptLine, isCanonicalReceiptArrobaUnit, isUnconfirmedDefaultReceiptCost, resolveReceiptArrobaFactor, resolveReceiptPricingUnit, resolveReceiptSaleReferencePerArroba, sumReceiptAmounts, summarizeReceipts } from
   "../src/lib/qb-receipts/line-pricing.ts";
 import { calculateFifoReceiptLineCost, resolveReceiptCostSnapshot } from "../src/lib/qb-receipts/cost-source.ts";
 
@@ -213,6 +213,23 @@ test("la unidad de precio guardada prevalece aunque la tarifa sea independiente 
   assert.equal(resolveReceiptPricingUnit(directArrobaUnit, physicalKgUnit), directArrobaUnit);
   assert.equal(resolveReceiptPricingUnit(null, physicalKgUnit), physicalKgUnit);
   assert.equal(resolveReceiptPricingUnit(null, null), null);
+});
+
+test("la referencia de venta prioriza la tarifa configurada por arroba sin cambiar el total del recibo", () => {
+  const line = calculateReceiptLine({ quantity: 5, costBaseUnit: 12.4,
+    factors: factors(0,0,0,0) });
+  const directTariffPerArroba = 225;
+  const calculatedLineSalePerArroba = 12.4 * resolveReceiptArrobaFactor({
+    isArroba: false,
+    arrobaKilograms: 11.25,
+    unitKilograms: 1,
+    measuredKilograms: null,
+    deliveredQuantity: 5,
+  });
+  assert.equal(resolveReceiptSaleReferencePerArroba(directTariffPerArroba, calculatedLineSalePerArroba), 225);
+  assert.equal(resolveReceiptSaleReferencePerArroba(null, calculatedLineSalePerArroba), 139.5);
+  assert.equal(line.costTotal, "62.00000000");
+  assert.equal(line.saleTotal, "62.00000000");
 });
 
 test("producto sin stock en bodega inicia pendiente en Bs 0 sin heredar costo", () => {

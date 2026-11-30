@@ -637,6 +637,14 @@ async function getReceiptParts(
         currentBasePriceUnitSymbol: currentPrice?.base_price_unit_id
           ? (unitById.get(currentPrice.base_price_unit_id)?.symbol ?? null)
           : null,
+        currentSalePricePerArroba: calculatePricePerArroba(
+          nullableNumberValue(currentPrice?.base_sale_price),
+          currentPrice?.base_price_unit_id
+            ? unitById.get(currentPrice.base_price_unit_id)
+            : undefined,
+          arrobaUnit,
+          weightDimensionId,
+        ),
         basePriceUsed: nullableNumberValue(row.base_price_used),
         basePriceEdited: row.base_price_edited,
         saveAsNewBasePrice: row.save_as_new_base_price,
@@ -862,6 +870,7 @@ function mapSupervisorReceiptLine(row: SupervisorReceiptLineRow): QbReceiptLine 
     originalBasePrice: null,
     currentBasePrice: null,
     currentBasePriceUnitSymbol: null,
+    currentSalePricePerArroba: null,
     basePriceUsed: null,
     basePriceEdited: false,
     saveAsNewBasePrice: false,

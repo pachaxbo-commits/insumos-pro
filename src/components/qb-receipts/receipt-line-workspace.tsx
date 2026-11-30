@@ -10,6 +10,7 @@ import {
 import {
   calculateReceiptLine,
   isUnconfirmedDefaultReceiptCost,
+  resolveReceiptSaleReferencePerArroba,
   sumReceiptAmounts,
 } from "@/lib/qb-receipts/line-pricing";
 import {
@@ -198,9 +199,13 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                         const preview = linePreview(line, draft, !editable);
                         const unitSale = preview?.unitSale ?? (!editable ? line.finalUnitPrice : null);
                         const previewUnitSale = unitSale == null ? null : Number(unitSale);
-                        const arrobaDisplay = previewUnitSale !== null && line.arrobaFactor !== null
+                        const calculatedSalePerArroba = previewUnitSale !== null && line.arrobaFactor !== null
                           ? Number((previewUnitSale * line.arrobaFactor).toFixed(2))
                           : !editable ? line.salePricePerArroba : null;
+                        const arrobaDisplay = resolveReceiptSaleReferencePerArroba(
+                          line.currentSalePricePerArroba,
+                          calculatedSalePerArroba,
+                        );
                         const costPerArroba = preview?.costBaseUnit !== null && preview?.costBaseUnit !== undefined && line.costArrobaFactor !== null
                           ? Number((Number(preview.costBaseUnit) * line.costArrobaFactor).toFixed(2))
                           : !editable && line.costBaseUnitSnapshot !== null && line.costArrobaFactor !== null
@@ -294,6 +299,12 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                           <td className="px-2 py-1.5 text-right font-semibold">{money(unitSale)} {unitSale !== null && line.inputMode !== "amount_bs" ? "Bs/" + line.baseUnitSymbol : null}</td>
                           <td className="px-2 py-1.5 text-right font-mono text-slate-600">
                             {arrobaDisplay !== null ? money(arrobaDisplay) : line.arrobaReferenceIssue ?? "Indica el costo para calcular la venta"}
+                            {line.currentSalePricePerArroba !== null && calculatedSalePerArroba !== null &&
+                              line.currentSalePricePerArroba !== calculatedSalePerArroba
+                              ? <span className="block font-sans text-[11px] text-slate-500">
+                                  Venta calculada: {money(calculatedSalePerArroba)} Bs/@
+                                </span>
+                              : null}
                           </td>
                           <td className="px-2 py-1.5 text-right">{money(preview?.costTotal ?? (!editable ? line.costTotalPrecise : null))}</td>
                           <td className="px-2 py-1.5 text-right font-bold text-red-700">{money(preview?.saleTotal ?? (!editable ? line.saleTotalPrecise ?? line.lineTotal : null))}</td>

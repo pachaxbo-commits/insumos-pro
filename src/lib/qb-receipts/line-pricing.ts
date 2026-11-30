@@ -83,6 +83,15 @@ export function resolveReceiptPricingUnit<T>(
   return pricingUnit ?? baseUnit ?? null;
 }
 
+/** Prefer the configured selling tariff converted to @ for reference while
+ * keeping the current receipt's calculated sale independent. */
+export function resolveReceiptSaleReferencePerArroba(
+  configuredPricePerArroba: number | null,
+  calculatedPricePerArroba: number | null,
+): number | null {
+  return configuredPricePerArroba ?? calculatedPricePerArroba;
+}
+
 export function isCanonicalReceiptArrobaUnit(
   unitId: string | null | undefined,
   canonicalArrobaUnitId: string | null | undefined,
