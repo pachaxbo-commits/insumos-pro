@@ -74,6 +74,22 @@ export function resolveReceiptArrobaFactor(input: {
   return input.arrobaKilograms * input.deliveredQuantity / input.measuredKilograms;
 }
 
+/** The persisted pricing unit is part of the receipt snapshot even when its
+ * tariff was edited independently from the current product catalog. */
+export function resolveReceiptPricingUnit<T>(
+  pricingUnit: T | null | undefined,
+  baseUnit: T | null | undefined,
+): T | null {
+  return pricingUnit ?? baseUnit ?? null;
+}
+
+export function isCanonicalReceiptArrobaUnit(
+  unitId: string | null | undefined,
+  canonicalArrobaUnitId: string | null | undefined,
+): boolean {
+  return Boolean(unitId && canonicalArrobaUnitId && unitId === canonicalArrobaUnitId);
+}
+
 export type ReceiptAmounts = { costTotal: Decimal.Value; saleTotal: Decimal.Value };
 
 export function sumReceiptAmounts(lines: ReceiptAmounts[]) {
