@@ -155,8 +155,10 @@ export async function getOperationalMatrixData(
       : Promise.resolve({ data: [], error: null }),
     orderIds.length
       ? supabase.from("qb_order_delivery_movements")
-          .select("id,order_id,delivery_item_id,preparation_item_id,product_id,inventory_movement_id,delivered_base_quantity,warehouse_base_quantity,delivered_at")
+          .select("id,order_id,delivery_item_id,preparation_item_id,product_id,inventory_movement_id,delivered_base_quantity,warehouse_base_quantity,delivered_at,confirmation_version")
           .in("order_id", orderIds)
+          .order("confirmation_version", { ascending: true })
+          .order("delivered_at", { ascending: true })
       : Promise.resolve({ data: [], error: null }),
     supabase
       .from("qb_units")
@@ -529,7 +531,7 @@ export async function getOperationalMatrixData(
       reconciliation: reconciliation ? {
         id: String(reconciliation.id),
         classification: String(reconciliation.classification) as "pending" | "external_definitive" | "review",
-        status: String(reconciliation.status) as "pending" | "partial" | "reconciled" | "external_definitive" | "review",
+        status: String(reconciliation.status) as "pending" | "partial" | "reconciled" | "external_definitive" | "review" | "cancelled",
         pendingQuantity: numberOr(reconciliation.pending_quantity),
         reconciledQuantity: numberOr(reconciliation.reconciled_quantity),
       } : null,

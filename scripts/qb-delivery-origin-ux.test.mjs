@@ -7,7 +7,6 @@ const migration = readFileSync("supabase/migrations/20261027110000_qb_defer_deli
 const preparationReviewMigration = readFileSync("supabase/migrations/20261027120000_qb_review_zero_preparation_quantity.sql", "utf8");
 const workflow = readFileSync("supabase/tests/qb_operational_matrix_workflow_rollback.sql", "utf8");
 const matrixData = readFileSync("src/lib/operational-matrix/data.ts", "utf8");
-const selector = matrix.slice(matrix.indexOf("function DeliveryOriginControl("), matrix.indexOf("function OriginSplitEditor("));
 
 assert.deepEqual(allocationForDeliveryOrigin("warehouse", 20), {
   deliveryWarehouseBaseQuantity: 20,
@@ -39,15 +38,13 @@ assert.deepEqual(allocationForDeliveryOrigin("mixed", 20), {
 });
 assert.equal(allocationForDeliveryOrigin("external", -1).deliveryExternalBaseQuantity, 0);
 
-assert.match(selector, /Ajustar origen por producto/);
-assert.match(selector, /Guardar origen de \{line\.productName\}/);
-assert.match(selector, /!line\.deliverySourceConfirmed && line\.requestedConversionValid && !readOnly/);
-assert.doesNotMatch(selector, /<select|Todos los productos/);
-assert.match(selector, /pending\.map\(editor\)/);
-assert.match(selector, /Cambió el origen de un producto/);
-assert.match(selector, /editing === line\.orderItemId \? editor\(line\)/);
+assert.doesNotMatch(matrix, /Ajustar origen por producto|Guardar origen de/);
+assert.match(matrix, /Deshacer entrega/);
+assert.match(matrix, /actionForCustomer\(group, "reopen"\)/);
+assert.match(matrix, /reopenMatrixDeliveryAction/);
+assert.match(matrix, /action === "reopen" && reason\.trim\(\)\.length < 3/);
 assert.match(matrix, /deliverySourceConfirmed = false/);
-assert.match(matrix, /DeliveryOriginControl[\s\S]*selectedConfirmationOrder/);
+assert.match(matrix, /pendingDeliveryOrders\.find\(\(order\) => order\.id === selectedConfirmationOrderId\)/);
 assert.doesNotMatch(matrix, /actionForCustomer\(group, "confirm"\)/);
 assert.match(matrix, /<OperationalDateFilter[\s\S]*currentDate=\{operationalDate\}/);
 assert.match(matrix, /<PendingWorkBar[\s\S]*isAllPending=\{false\}/);
@@ -57,7 +54,6 @@ assert.doesNotMatch(matrix, /function stageGuidance\(|Confirmación de Inventari
 assert.doesNotMatch(matrix, /max-h-\[calc\(100vh-12rem\)\]/);
 assert.match(matrix, /overflow-x-auto overflow-y-clip overscroll-x-contain/);
 assert.match(matrix, /data-matrix-layout="continuous-sheet"/);
-assert.match(matrix, /grid min-w-40 grid-cols-2 items-start gap-2/);
 assert.match(matrix, /rows=\{1\}/);
 
 assert.match(migration, /pi\.prepared_at_line is null/);
@@ -72,4 +68,4 @@ assert.doesNotMatch(matrixData, /preparationCheck && rawPreparedQuantity <= 0\.0
 assert.match(workflow, /QB_MATRIX_ZERO_WAREHOUSE_PREPARATION_WAS_INFLATED_OR_DEBITED/);
 assert.match(workflow, /QB_MATRIX_ZERO_WAREHOUSE_EXTERNAL_DELIVERY_CHANGED_STOCK/);
 
-console.log("Delivery origin UX and preparation contract: PASS");
+console.log("Automatic delivery source, audited undo, and preparation contract: PASS");
