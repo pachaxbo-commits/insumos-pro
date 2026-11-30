@@ -220,13 +220,16 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
     };
   });
   for (let customerIndex = 0; customerIndex < model.customers.length; customerIndex += 1) {
-    const customerCount = totalRow.getCell(4 + customerIndex * 2);
-    customerCount.border = {
-      ...customerCount.border,
+    const firstCustomerColumn = 4 + customerIndex * 2;
+    const customerCount = totalRow.getCell(firstCustomerColumn);
+    customerCount.font = { ...customerCount.font, size: 13 };
+    const customerBoundary = totalRow.getCell(firstCustomerColumn + 1);
+    customerBoundary.border = {
+      ...customerBoundary.border,
       right: { style: "medium", color: { argb: "FF047857" } },
     };
   }
-  totalRow.height = 24;
+  totalRow.height = 27;
 
   sheet.getColumn(1).width = 6;
   sheet.getColumn(2).width = 28;

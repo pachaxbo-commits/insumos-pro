@@ -135,6 +135,12 @@ test("the generated file is a real printable Excel workbook", async () => {
   assert.equal(sheet.getCell("G6").value, null);
   assert.equal(sheet.getCell("D7").value, 1);
   assert.equal(sheet.getCell("F7").value, 1);
+  assert.equal(sheet.getCell("D7").font.size, 13, "Customer counts are more visible in Excel");
+  assert.equal(sheet.getCell("F7").font.size, 13, "Each customer count uses the same larger size");
+  assert.equal(sheet.getCell("D7").alignment.horizontal, "center", "Excel counts remain centered beneath each customer");
+  assert.equal(sheet.getCell("D7").border.right?.style, "medium", "The merged count cell carries its separator on the customer block edge");
+  assert.equal(sheet.getCell("E7").master.address, "D7", "The separator belongs to the merged customer block, not an inner count column");
+  assert.equal(sheet.getRow(7).height, 27, "The summary row stays tall enough for the larger counts");
   assert.equal(sheet.getCell("D7").isMerged, true, "Customer count is centered across its request and notes columns in Excel");
   assert.equal(sheet.getCell("F7").isMerged, true, "Each customer keeps its own centered count cell");
   assert.equal(sheet.getCell("E7").master.address, "D7");
@@ -156,9 +162,8 @@ test("the generated file is a real printable Excel workbook", async () => {
   assert.match(tableView, /slice\(index \* 2, index \* 2 \+ 2\)/, "Browser print divides customers into readable horizontal pages");
   assert.match(tableView, /cantidad solicitada/i);
   assert.match(tableView, /PRODUCTOS CON PEDIDO/);
-  assert.match(tableView, /className="col-span-2 px-1 py-2 text-center"/, "Each customer count is centered across its full cell");
-  assert.match(tableView, /left-1\/2 border-l border-emerald-800/, "The existing divider and green footer design are preserved");
-  assert.match(tableView, /relative z-10 bg-emerald-100 px-1/, "The centered count masks the divider behind the text");
+  assert.match(tableView, /border-y-2 border-r border-emerald-800 px-2 py-1 text-center align-middle text-sm font-bold/, "Customer counts are centered, larger, and separated at the customer column edge");
+  assert.doesNotMatch(tableView, /left-1\/2 border-l border-emerald-800/, "No inner divider runs through the count");
   assert.equal((tableView.match(/model\.customerLineCounts\[customerIndex\]/g) ?? []).length, 1, "The existing screen footer renders one count per customer");
   assert.equal((tableView.match(/<tfoot>/g) ?? []).length, 1, "The print layout keeps its existing content without a new summary row");
   assert.doesNotMatch(tableView, /PESO \/ CANT\. REAL|COSTO DE PROVISIÓN POR UNIDAD FÍSICA/);
