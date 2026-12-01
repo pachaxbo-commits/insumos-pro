@@ -46,7 +46,8 @@ type ItemRow = {
   estimated_requested_quantity: number | string | null;
   estimated_base_quantity: number | string | null;
   base_unit_symbol: string;
-  base_quantity: number | string;
+  base_quantity: number | string | null;
+  physical_measurement_required?: boolean;
   customer_notes: string | null;
   product?:
     | { name: string; stock_current: number | string }
@@ -316,10 +317,10 @@ export async function getQbInternalOrdersData(
 
   const itemsResult = role === "supervisor"
     ? await supabase.from("qb_operational_order_items")
-        .select("id,order_id,product_id,allowed_unit_id,source_label,requested_quantity,order_input_mode,estimated_requested_quantity,estimated_base_quantity,base_unit_symbol,base_quantity,customer_notes,sort_order,row_version")
+        .select("id,order_id,product_id,allowed_unit_id,source_label,requested_quantity,order_input_mode,estimated_requested_quantity,estimated_base_quantity,base_unit_symbol,base_quantity,physical_measurement_required,customer_notes,sort_order,row_version")
         .in("order_id", orderIds).eq("order_input_mode", "quantity").order("sort_order", { ascending: true })
     : await supabase.from("qb_order_items")
-        .select("id, order_id, product_id, allowed_unit_id, source_label, requested_quantity, order_input_mode, requested_amount_bs, estimated_requested_quantity, estimated_base_quantity, base_unit_symbol, base_quantity, customer_notes, sort_order, row_version, product:products(name, stock_current)")
+        .select("id, order_id, product_id, allowed_unit_id, source_label, requested_quantity, order_input_mode, requested_amount_bs, estimated_requested_quantity, estimated_base_quantity, base_unit_symbol, base_quantity, physical_measurement_required, customer_notes, sort_order, row_version, product:products(name, stock_current)")
         .in("order_id", orderIds).order("sort_order", { ascending: true });
   const preparationResult = await supabase
       .from("qb_order_preparations")
@@ -410,6 +411,7 @@ export async function getQbInternalOrdersData(
             ? null
             : Number(item.estimated_base_quantity),
         requestedBaseQuantity: Number(item.base_quantity) || 0,
+        physicalMeasurementRequired: Boolean(item.physical_measurement_required),
         baseUnitSymbol: item.base_unit_symbol,
         stockCurrent: productStock(item),
         notes: item.customer_notes,

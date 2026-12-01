@@ -48,6 +48,8 @@ export type MatrixLine = {
   /** Current unit that stock_current is stored in. Null means it is unknown. */
   inventoryBaseUnitId: string | null;
   baseUnitSymbol: string;
+  /** Commercial quantity has no known physical factor and requires a measured weight per operation. */
+  physicalMeasurementRequired?: boolean;
   baseWeightFactorToKg?: number | null;
   priceUnitSymbol: string | null;
   baseSalePrice: number | null;

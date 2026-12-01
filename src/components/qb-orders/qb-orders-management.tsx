@@ -301,9 +301,9 @@ function PreparationEditor({
                   {item.inputMode === "amount_bs"
                     ? `Pedido: Bs ${bolivianos(item.requestedAmountBs ?? 0)} | Preparar aproximadamente: ${quantity(item.estimatedBaseQuantity ?? item.requestedBaseQuantity)} ${item.baseUnitSymbol} | Precio de referencia: Bs ${bolivianos((item.requestedAmountBs ?? 0) / (item.estimatedBaseQuantity || 1))} por ${item.baseUnitSymbol}`
                     : `Pedido: ${quantity(item.requestedQuantity)} ${item.sourceLabel}`}
-                  {" | "}
-                  Base: {quantity(item.requestedBaseQuantity)}{" "}
-                  {item.baseUnitSymbol}
+                  {item.physicalMeasurementRequired
+                    ? " | Peso físico: se registra en Preparación o Entrega"
+                    : ` | Base: ${quantity(item.requestedBaseQuantity)} ${item.baseUnitSymbol}`}
                 </p>
                 {item.notes ? (
                   <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">

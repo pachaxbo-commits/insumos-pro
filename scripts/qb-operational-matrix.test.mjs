@@ -237,7 +237,10 @@ assert.match(matrix, /Peso real preparado de/);
 assert.match(matrix, /function MeasuredQuantityEditor/);
 assert.match(matrix, /quantityLabel = "Cantidad real"/);
 assert.match(matrix, /quantityLabel=\{stage === "preparacion"/);
-assert.match(matrix, />\s*Peso real \(opcional\)\s*</);
+assert.match(
+  matrix,
+  /weightRequired \? "Peso real requerido" : "Peso real \(opcional\)"/,
+);
 assert.doesNotMatch(matrix, /<option value="source">/);
 assert.doesNotMatch(matrix, /preparationActualWeightKg:\s*requestedWeightInKilograms/);
 assert.match(matrix, /label={`Cantidad comercial de \$\{label\.toLowerCase\(\)\}`}/);

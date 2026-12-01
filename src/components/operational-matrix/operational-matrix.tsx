@@ -1552,6 +1552,7 @@ export function OperationalMatrix({
                                     actualWeightValue={stage === "preparacion" ? line.preparationActualWeightValue : line.deliveryActualWeightValue}
                                     actualWeightUnitId={stage === "preparacion" ? line.preparationActualWeightUnitId : line.deliveryActualWeightUnitId}
                                     sourceLabel={line.sourceLabel}
+                                    weightRequired={line.physicalMeasurementRequired}
 
                                     weightUnits={data.weightUnits}
                                     disabled={!editable || !line.requestedConversionValid}
@@ -2173,6 +2174,7 @@ function MeasuredQuantityEditor({
   actualWeightValue,
   actualWeightUnitId,
   sourceLabel,
+  weightRequired = false,
 
   weightUnits,
   quantityUnits,
@@ -2191,6 +2193,7 @@ function MeasuredQuantityEditor({
   actualWeightValue: number | null;
   actualWeightUnitId: string | null;
   sourceLabel: string;
+  weightRequired?: boolean;
 
   weightUnits: MatrixWeightUnit[];
   quantityUnits: MatrixQuantityUnit[];
@@ -2243,7 +2246,7 @@ function MeasuredQuantityEditor({
       </div>
       <div className="min-w-0">
         <span className="mb-0.5 block text-left text-sm font-semibold text-slate-700">
-          Peso real (opcional)
+          {weightRequired ? "Peso real requerido" : "Peso real (opcional)"}
         </span>
         <div className="flex items-center gap-1">
           <DecimalInput
@@ -2581,6 +2584,7 @@ function DesktopOrderCells(props: CellProps) {
             actualWeightValue={line.preparationActualWeightValue}
             actualWeightUnitId={line.preparationActualWeightUnitId}
             sourceLabel={line.sourceLabel}
+            weightRequired={line.physicalMeasurementRequired}
 
             weightUnits={weightUnits}
             disabled={!editable || !line.requestedConversionValid}
@@ -2674,6 +2678,7 @@ function DesktopOrderCells(props: CellProps) {
             actualWeightValue={line.deliveryActualWeightValue}
             actualWeightUnitId={line.deliveryActualWeightUnitId}
             sourceLabel={line.sourceLabel}
+            weightRequired={line.physicalMeasurementRequired}
 
             weightUnits={weightUnits}
             disabled={deliveryDisabled}
