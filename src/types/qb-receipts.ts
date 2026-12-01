@@ -35,6 +35,7 @@ export type QbReceiptLine = {
   originalBasePrice: number | null;
   currentBasePrice: number | null;
   currentBasePriceUnitSymbol: string | null;
+  currentSalePricePerArroba: number | null;
   basePriceUsed: number | null;
   basePriceEdited: boolean;
   saveAsNewBasePrice: boolean;

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { resolveReceiptArrobaFactor } from "./line-pricing";
+import { isCanonicalReceiptArrobaUnit, resolveReceiptArrobaFactor, resolveReceiptPricingUnit } from "./line-pricing";
 
 import { unstable_noStore as noStore } from "next/cache";
 
@@ -233,7 +233,7 @@ function customerName(customer: CustomerRow | null) {
 }
 
 function resolveWeightFactor(
-  unit: UnitSymbolRow | undefined,
+  unit: UnitSymbolRow | null | undefined,
   weightDimensionId: string | undefined,
 ): number | null {
   if (!unit) return null;
@@ -245,8 +245,8 @@ function resolveWeightFactor(
 
 function calculatePricePerArroba(
   price: number | null,
-  unit: UnitSymbolRow | undefined,
-  arrobaUnit: UnitSymbolRow | undefined,
+  unit: UnitSymbolRow | null | undefined,
+  arrobaUnit: UnitSymbolRow | null | undefined,
   weightDimensionId: string | undefined,
 ): number | null {
   if (price === null || price < 0 || !unit || !arrobaUnit) {
@@ -583,14 +583,15 @@ async function getReceiptParts(
       const order = single(row.order);
       const currentPrice = priceByProduct.get(row.product_id);
       const items = linesByReceipt.get(row.receipt_id) ?? [];
-      const lineUnit =
-        (!row.sale_price_independent_snapshot && row.pricing_unit_id ? unitById.get(row.pricing_unit_id) : undefined) ??
-        (row.base_unit_id ? unitById.get(row.base_unit_id) : undefined);
+      const lineUnit = resolveReceiptPricingUnit(
+        row.pricing_unit_id ? unitById.get(row.pricing_unit_id) : undefined,
+        row.base_unit_id ? unitById.get(row.base_unit_id) : undefined,
+      );
       const deliveredBase = numberValue(row.delivered_base_quantity);
       const measuredKg = nullableNumberValue(row.actual_weight_kg);
       const arrobaKg = resolveWeightFactor(arrobaUnit, weightDimensionId);
       const arrobaFactor = resolveReceiptArrobaFactor({
-        isArroba: (lineUnit?.symbol ?? row.base_unit_symbol).trim().toUpperCase() === "ARROBA",
+        isArroba: isCanonicalReceiptArrobaUnit(lineUnit?.id, arrobaUnit?.id),
         arrobaKilograms: arrobaKg,
         unitKilograms: resolveWeightFactor(lineUnit, weightDimensionId),
         measuredKilograms: measuredKg,
@@ -598,7 +599,7 @@ async function getReceiptParts(
       });
       const costUnit = row.base_unit_id ? unitById.get(row.base_unit_id) : undefined;
       const costArrobaFactor = resolveReceiptArrobaFactor({
-        isArroba: (costUnit?.symbol ?? row.base_unit_symbol).trim().toUpperCase() === "ARROBA",
+        isArroba: isCanonicalReceiptArrobaUnit(costUnit?.id, arrobaUnit?.id),
         arrobaKilograms: arrobaKg,
         unitKilograms: resolveWeightFactor(costUnit, weightDimensionId),
         measuredKilograms: measuredKg,
@@ -636,6 +637,14 @@ async function getReceiptParts(
         currentBasePriceUnitSymbol: currentPrice?.base_price_unit_id
           ? (unitById.get(currentPrice.base_price_unit_id)?.symbol ?? null)
           : null,
+        currentSalePricePerArroba: calculatePricePerArroba(
+          nullableNumberValue(currentPrice?.base_sale_price),
+          currentPrice?.base_price_unit_id
+            ? unitById.get(currentPrice.base_price_unit_id)
+            : undefined,
+          arrobaUnit,
+          weightDimensionId,
+        ),
         basePriceUsed: nullableNumberValue(row.base_price_used),
         basePriceEdited: row.base_price_edited,
         saveAsNewBasePrice: row.save_as_new_base_price,
@@ -861,6 +870,7 @@ function mapSupervisorReceiptLine(row: SupervisorReceiptLineRow): QbReceiptLine 
     originalBasePrice: null,
     currentBasePrice: null,
     currentBasePriceUnitSymbol: null,
+    currentSalePricePerArroba: null,
     basePriceUsed: null,
     basePriceEdited: false,
     saveAsNewBasePrice: false,

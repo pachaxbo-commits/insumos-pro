@@ -63,8 +63,8 @@ export function resolveReceiptArrobaFactor(input: {
   measuredKilograms: number | null;
   deliveredQuantity: number;
 }): number | null {
-  if (input.isArroba) return 1;
   if (input.arrobaKilograms === null || input.arrobaKilograms <= 0) return null;
+  if (input.isArroba) return 1;
   if (input.unitKilograms !== null && input.unitKilograms > 0) {
     return input.arrobaKilograms / input.unitKilograms;
   }
@@ -72,6 +72,31 @@ export function resolveReceiptArrobaFactor(input: {
     return null;
   }
   return input.arrobaKilograms * input.deliveredQuantity / input.measuredKilograms;
+}
+
+/** The persisted pricing unit is part of the receipt snapshot even when its
+ * tariff was edited independently from the current product catalog. */
+export function resolveReceiptPricingUnit<T>(
+  pricingUnit: T | null | undefined,
+  baseUnit: T | null | undefined,
+): T | null {
+  return pricingUnit ?? baseUnit ?? null;
+}
+
+/** Prefer the configured selling tariff converted to @ for reference while
+ * keeping the current receipt's calculated sale independent. */
+export function resolveReceiptSaleReferencePerArroba(
+  configuredPricePerArroba: number | null,
+  calculatedPricePerArroba: number | null,
+): number | null {
+  return configuredPricePerArroba ?? calculatedPricePerArroba;
+}
+
+export function isCanonicalReceiptArrobaUnit(
+  unitId: string | null | undefined,
+  canonicalArrobaUnitId: string | null | undefined,
+): boolean {
+  return Boolean(unitId && canonicalArrobaUnitId && unitId === canonicalArrobaUnitId);
 }
 
 export type ReceiptAmounts = { costTotal: Decimal.Value; saleTotal: Decimal.Value };
