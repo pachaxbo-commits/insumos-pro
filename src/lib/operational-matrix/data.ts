@@ -84,7 +84,7 @@ export async function getOperationalMatrixData(
       supabase
         .from("qb_operational_order_items")
         .select(
-          "id, order_id, product_id, source_unit_id, product_presentation_id, base_unit_id, conversion_factor_to_base, source_label, base_unit_symbol, requested_quantity, base_quantity, customer_notes, row_version",
+          "id, order_id, product_id, source_unit_id, product_presentation_id, base_unit_id, conversion_factor_to_base, source_label, base_unit_symbol, requested_quantity, base_quantity, customer_notes, row_version, physical_measurement_required",
         )
         .in("order_id", orderIds)
         .order("sort_order", { ascending: true }),
@@ -315,6 +315,7 @@ export async function getOperationalMatrixData(
   const physicalDimensionIds = (unitDimensionsResult.data ?? [])
     .filter((dimension) => dimension.is_active && dimension.code !== "legacy_dump")
     .map((dimension) => String(dimension.id));
+  const dimensionsById = new Map((unitDimensionsResult.data ?? []).map((dimension) => [String(dimension.id), String(dimension.code)]));
 
   const lines: MatrixLine[] = itemsWithProducts.map((item) => {
     const product = Array.isArray(item.product)
@@ -367,11 +368,15 @@ export async function getOperationalMatrixData(
       numberOr(item.conversion_factor_to_base),
     );
     const basePerSourceQuantity = requestedConversion.basePerSourceQuantity;
-    const requestedConversionValid = requestedConversion.valid && hasPhysicalOrderBasis(
+    const physicalMeasurementRequired = Boolean(item.physical_measurement_required) &&
+      controlsActualWeight &&
+      dimensionsById.get(String(units.get(String(item.base_unit_id))?.dimension_id)) === "peso" &&
+      dimensionsById.get(String(units.get(String(item.source_unit_id))?.dimension_id)) === "unidad";
+    const requestedConversionValid = physicalMeasurementRequired || (requestedConversion.valid && hasPhysicalOrderBasis(
       units.get(String(item.base_unit_id)), units.get(String(item.source_unit_id)),
       item.product_presentation_id, physicalDimensionIds,
       { sourceLabel: String(item.source_label), factor: numberOr(item.conversion_factor_to_base) },
-    );
+    ));
     const inventoryId = productSetting
       ? String(productSetting.base_inventory_unit_id ?? productSetting.inventory_unit_id ?? productSetting.base_unit_id ?? "")
       : "";
@@ -443,6 +448,7 @@ export async function getOperationalMatrixData(
           (product as { matrix_color?: unknown } | null)?.matrix_color ?? "",
         ) || null,
       controlsActualWeight,
+      physicalMeasurementRequired,
       categoryName: String(
         (category as { name?: unknown } | null)?.name ?? "Sin categoría",
       ),

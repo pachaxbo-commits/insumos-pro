@@ -38,6 +38,7 @@ export type QbInternalOrderItem = {
   estimatedRequestedQuantity: number | null;
   estimatedBaseQuantity: number | null;
   requestedBaseQuantity: number;
+  physicalMeasurementRequired: boolean;
   baseUnitSymbol: string;
   stockCurrent: number;
   notes: string | null;
