@@ -269,7 +269,7 @@ assert.match(matrix, /deliveryCheck/);
 assert.doesNotMatch(matrix, /<Card/);
 assert.match(
   matrix,
-  /"CHECK INV\.\/ENT\.",\s+"PREPARADO",\s+"ENTREGADO REAL"/,
+  /"CHECK",\s+"PREPARADO",\s+"ENTREGADO REAL"/,
 );
 assert.match(matrix, /function PreparedMeasurementDisplay/);
 assert.match(
