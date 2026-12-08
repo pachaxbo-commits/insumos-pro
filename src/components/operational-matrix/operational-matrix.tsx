@@ -345,6 +345,10 @@ function aggregateLines(lines: MatrixLine[]): MatrixLine {
   const first = lines[0];
   return {
     ...first,
+    physicalMeasurementRequired: lines.some((line) => line.physicalMeasurementRequired),
+    incompatibilityReason: lines.find((line) => line.incompatibilityReason)?.incompatibilityReason ?? null,
+    incompatibilitySolution: lines.find((line) => line.incompatibilitySolution)?.incompatibilitySolution ?? null,
+    historicalRepairMode: lines.find((line) => line.historicalRepairMode)?.historicalRepairMode ?? null,
     requestedQuantity: sumLines(lines, "requestedQuantity"),
     requestedBaseQuantity: sumLines(lines, "requestedBaseQuantity"),
     requestedConversionValid: lines.every((line) => line.requestedConversionValid),
@@ -782,7 +786,13 @@ export function OperationalMatrix({
       } else if (typeof patch.preparationCheck === "boolean") {
         if (!patch.preparationCheck || line.preparedQuantity === 0) {
           next.preparedQuantity = patch.preparationCheck ? line.requestedQuantity : 0;
-          next.preparedBaseQuantity = patch.preparationCheck ? line.requestedBaseQuantity : 0;
+          next.preparedBaseQuantity = patch.preparationCheck
+            ? (line.physicalMeasurementRequired
+                ? (next.preparationActualWeightKg && line.baseWeightFactorToKg
+                    ? Number((next.preparationActualWeightKg / line.baseWeightFactorToKg).toFixed(6))
+                    : 0)
+                : line.requestedBaseQuantity)
+            : 0;
           changed ||= next.preparedQuantity !== line.preparedQuantity;
         }
       }
@@ -797,6 +807,11 @@ export function OperationalMatrix({
           patch.preparationActualWeightKg === null
             ? null
             : preparationWeights[index];
+        if (line.physicalMeasurementRequired && line.baseWeightFactorToKg) {
+          next.preparedBaseQuantity = next.preparedQuantity > 0 && next.preparationActualWeightKg
+            ? Number((next.preparationActualWeightKg / line.baseWeightFactorToKg).toFixed(6))
+            : 0;
+        }
         changed ||= next.preparationActualWeightKg !== line.preparationActualWeightKg;
       }
       if (Object.hasOwn(patch, "preparationActualWeightValue")) {
@@ -817,7 +832,7 @@ export function OperationalMatrix({
         : tableDelivery && patch.deliveryCheck === false
           ? 0
           : tableDelivery && patch.deliveryCheck === true && line.deliveredQuantity === 0
-            ? line.requestedQuantity
+            ? (line.preparedQuantity > 0 ? line.preparedQuantity : line.requestedQuantity)
             : undefined;
       if (deliveredQuantity !== undefined) {
         next.deliveredQuantity = deliveredQuantity;
@@ -896,11 +911,32 @@ export function OperationalMatrix({
     );
     if (!changedIds.size) return;
     changedIds.forEach((id) => dirty.current.add(id));
-    const updatedLines = updateDeliveryChecks(
+    const checkUpdated = updateDeliveryChecks(
       linesRef.current,
       changedIds,
       checked,
     );
+    const updatedLines = checkUpdated.map((line) => {
+      if (!changedIds.has(line.orderItemId)) return line;
+      if (checked && line.deliveredQuantity === 0) {
+        const autoDelivered = line.preparedQuantity > 0 ? line.preparedQuantity : line.requestedQuantity;
+        const physicalBase =
+          line.deliveryActualWeightKg !== null && line.controlsActualWeight && line.baseWeightFactorToKg
+            ? Number((line.deliveryActualWeightKg / line.baseWeightFactorToKg).toFixed(6))
+            : Number((autoDelivered * line.basePerSourceQuantity).toFixed(6));
+        return {
+          ...line,
+          deliveredQuantity: autoDelivered,
+          deliveredBaseQuantity: physicalBase,
+          deliverySourceConfirmed: false,
+          deliveryWarehouseBaseQuantity: 0,
+          deliveryPendingBaseQuantity: 0,
+          deliveryExternalBaseQuantity: 0,
+          deliveryReviewBaseQuantity: physicalBase,
+        };
+      }
+      return line;
+    });
     setFormStatus("pendiente");
     linesRef.current = updatedLines;
     setLines(updatedLines);
@@ -1223,7 +1259,23 @@ export function OperationalMatrix({
       }
       const historical = groupLines.find((line) => !line.requestedConversionValid);
       if (historical) {
-        setMessage('Revisar equivalencia histórica de ' + historical.productName + ' antes de confirmar la entrega.');
+        setMessage(
+          historical.incompatibilityReason
+            ? `${historical.productName}: ${historical.incompatibilityReason}`
+            : 'Revisar equivalencia histórica de ' + historical.productName + ' antes de confirmar la entrega.',
+        );
+        return;
+      }
+      const missingWeight = groupLines.find(
+        (line) =>
+          line.physicalMeasurementRequired &&
+          !(line.deliveryActualWeightKg !== null && line.deliveryActualWeightKg > 0) &&
+          !(line.preparationActualWeightKg !== null && line.preparationActualWeightKg > 0),
+      );
+      if (missingWeight) {
+        setMessage(
+          `Registra el peso físico real de ${missingWeight.productName} antes de confirmar la entrega.`,
+        );
         return;
       }
       if (
@@ -1506,6 +1558,13 @@ export function OperationalMatrix({
                       </div>
                       {expanded ? <div className="space-y-2 p-2">
                         {order.customerNotes ? <p className="rounded bg-amber-50 p-2 text-xs text-amber-900">Nota: {order.customerNotes}</p> : null}
+                        {(stage === "preparacion" || stage === "entrega") && !editable ? (
+                          <p role="status" className="rounded border border-slate-300 bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
+                            {stage === "preparacion"
+                              ? "Preparación finalizada — este pedido está en Entrega y no admite edición aquí."
+                              : "Entrega ya confirmada — usa Deshacer entrega para modificar cantidades o pesos."}
+                          </p>
+                        ) : null}
                         <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
                           {orderLines.map((line) => (
                             <div key={line.orderItemId} className="min-w-0 rounded-md border p-2" style={{ borderLeftColor: line.productColor ?? undefined, borderLeftWidth: 4 }}>
@@ -1514,8 +1573,22 @@ export function OperationalMatrix({
                                   <h4 className="text-base font-semibold">{line.productName}</h4>
                                   <p className="text-base text-muted-foreground">Solicitado: {formatQuantity(line.requestedQuantity)} {line.sourceLabel}</p>
                                   {!line.requestedConversionValid ? (
-                                    canAdmin && stage !== "entrega" ? <HistoricalEquivalenceReview line={line} /> :
-                                      <p role="alert" className="text-[11px] font-medium text-amber-800">Revisar equivalencia histórica</p>
+                                    canAdmin && !line.deliveryMovementId ? <HistoricalEquivalenceReview line={line} /> : (
+                                      <div role="alert" className="mt-1 rounded border border-amber-300 bg-amber-50 p-1.5 text-[11px] text-amber-900">
+                                        <p className="font-semibold">{line.incompatibilityReason ?? "Revisar equivalencia histórica"}</p>
+                                        {line.incompatibilitySolution ? <p className="mt-0.5">{line.incompatibilitySolution}</p> : null}
+                                      </div>
+                                    )
+                                  ) : null}
+                                  {stage === "preparacion" && line.requestedConversionValid && line.physicalMeasurementRequired && !(line.preparationActualWeightKg !== null && line.preparationActualWeightKg > 0) ? (
+                                    <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                                      Peso real pendiente para Entrega
+                                    </span>
+                                  ) : null}
+                                  {stage === "entrega" && line.requestedConversionValid && line.physicalMeasurementRequired && !(line.deliveryActualWeightKg !== null && line.deliveryActualWeightKg > 0) ? (
+                                    <span className="mt-1 inline-block rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-semibold text-rose-800">
+                                      Peso físico obligatorio para descontar stock
+                                    </span>
                                   ) : null}
                                   {stage === "preparacion" || stage === "entrega" ? (
                                     <div className="mt-1"><CoverageStatus line={line} phase={stage} operationalVerified={stage === "preparacion" ? line.preparationCheck : line.deliveryCheck} deliveryState={order.deliveryStatus === "confirmado" ? "confirmed" : "pending"} /></div>
@@ -2422,13 +2495,20 @@ function QuantityEditor({
 }
 
 type EquivalencePreview = {
-  previous_ordered_base: number;
-  previous_factor: number;
+  previous_ordered_base: number | null;
+  previous_factor: number | null;
   preparation_version: number | null;
   delivery_version: number | null;
   proposed: {
-    commercial_quantity: number; commercial_unit: string; factor: number;
-    base_unit: string; ordered_base: number; prepared_base: number | null; delivery_base: number | null;
+    mode?: "known_conversion" | "deferred_weight";
+    physical_measurement_required?: boolean;
+    commercial_quantity: number;
+    commercial_unit: string;
+    factor: number | null;
+    base_unit: string;
+    ordered_base: number | null;
+    prepared_base: number | null;
+    delivery_base: number | null;
   };
 };
 
@@ -2470,29 +2550,39 @@ function HistoricalEquivalenceReview({ line }: { line: MatrixLine }) {
       setBusy(false);
     }
   }
-  return <details className="rounded border border-amber-300 bg-amber-50 p-2 text-left text-xs">
+  return <details className="mb-1 rounded border border-amber-300 bg-amber-50 p-2 text-left text-xs">
     <summary className="cursor-pointer font-semibold">Revisar equivalencia histórica · {line.productName}</summary>
-    {options.length === 0 ? <p className="mt-2">Configura una equivalencia física compatible con el inventario del producto para continuar.</p> :
+    {line.incompatibilityReason ? <p className="mt-1 text-[11px] font-medium text-amber-950">{line.incompatibilityReason}</p> : null}
+    {line.incompatibilitySolution ? <p className="mt-0.5 text-[11px] text-amber-900">{line.incompatibilitySolution}</p> : null}
+    {options.length === 0 ? <p className="mt-2">{line.incompatibilitySolution ?? "Configura una equivalencia física compatible con el inventario del producto para continuar."}</p> :
       <div className="mt-2 space-y-2">
-        <label className="block">Unidad física que corresponde a {line.sourceLabel}
+        <label className="block">Unidad comercial que corresponde a {line.sourceLabel}
           <select className="ml-1 rounded border bg-white" value={unitId} disabled={busy}
             onChange={(event) => { setUnitId(event.target.value); setPreview(null); setApproved(false); }}>
             {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
         </label>
         <Button type="button" size="xs" variant="outline" disabled={busy || !unitId} onClick={() => void submit(false)}>
-          Previsualizar equivalencia
+          Previsualizar corrección
         </Button>
         {preview ? <div className="space-y-2">
           <p>Pedido: {formatQuantity(preview.proposed.commercial_quantity)} {preview.proposed.commercial_unit}.</p>
-          <p>Base guardada: {formatQuantity(preview.previous_ordered_base)} {line.baseUnitSymbol}. Base propuesta: {formatQuantity(preview.proposed.ordered_base)} {preview.proposed.base_unit}.</p>
-          <p>Factor guardado: {formatQuantity(preview.previous_factor)}. Factor propuesto: {formatQuantity(preview.proposed.factor)}.</p>
+          {preview.proposed.physical_measurement_required ? (
+            <p className="font-semibold text-emerald-900">
+              Modalidad propuesta: Medición física diferida (peso real en kg en Preparación/Entrega, inventario en {preview.proposed.base_unit}).
+            </p>
+          ) : (
+            <>
+              <p>Base guardada: {preview.previous_ordered_base !== null ? `${formatQuantity(preview.previous_ordered_base)} ${line.baseUnitSymbol}` : "—"}. Base propuesta: {preview.proposed.ordered_base !== null ? `${formatQuantity(preview.proposed.ordered_base)} ${preview.proposed.base_unit}` : "—"}.</p>
+              <p>Factor guardado: {preview.previous_factor !== null ? formatQuantity(preview.previous_factor) : "—"}. Factor propuesto: {preview.proposed.factor !== null ? formatQuantity(preview.proposed.factor) : "—"}.</p>
+            </>
+          )}
           <p>Preparado: {preview.proposed.prepared_base ?? "—"} · Entrega: {preview.proposed.delivery_base ?? "—"} {preview.proposed.base_unit}.</p>
           <label className="block">Motivo
             <Input value={reason} disabled={busy} maxLength={500} onChange={(event) => setReason(event.target.value)} />
           </label>
           <label className="block"><input type="checkbox" checked={approved} disabled={busy}
-            onChange={(event) => setApproved(event.target.checked)} /> Confirmo esta equivalencia para este pedido.</label>
+            onChange={(event) => setApproved(event.target.checked)} /> Confirmo esta corrección auditada para este pedido.</label>
           <Button type="button" size="xs" disabled={busy || !approved || reason.trim().length < 3}
             onClick={() => void submit(true)}>Guardar corrección auditada</Button>
         </div> : null}
@@ -2573,8 +2663,26 @@ function DesktopOrderCells(props: CellProps) {
               onBlur={onSavePreparation}
             />
           </div>
+          {!editable ? (
+            <span className="mt-1 block text-[9px] font-medium text-slate-600">
+              Preparación cerrada
+            </span>
+          ) : null}
         </td>
         <td style={cellStyle} className={cellClass}>
+          {!line.requestedConversionValid && !line.deliveryMovementId ? (
+            canAdmin ? <HistoricalEquivalenceReview line={line} /> : (
+              <div role="alert" className="mb-1 rounded border border-amber-300 bg-amber-50 p-1.5 text-left text-[10px] text-amber-900">
+                <p className="font-semibold">{line.incompatibilityReason ?? "Revisar equivalencia histórica"}</p>
+                {line.incompatibilitySolution ? <p className="mt-0.5">{line.incompatibilitySolution}</p> : null}
+              </div>
+            )
+          ) : null}
+          {line.requestedConversionValid && line.physicalMeasurementRequired && !(line.preparationActualWeightKg !== null && line.preparationActualWeightKg > 0) ? (
+            <span className="mb-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+              Peso real pendiente para Entrega
+            </span>
+          ) : null}
           <MeasuredQuantityEditor
             label={`Peso real preparado de ${line.productName}`}
             quantityValue={line.preparedQuantity}
@@ -2651,10 +2759,20 @@ function DesktopOrderCells(props: CellProps) {
               onBlur={onSaveMissingDeliveryCheck}
             />
           </div>
+          {!editable ? (
+            <span className="mt-1 block text-[9px] font-medium text-slate-600">
+              Entrega confirmada · Deshacer para editar
+            </span>
+          ) : null}
         </td>
         <td style={cellStyle} className={cellClass}>
-          {canAdmin && !line.requestedConversionValid && !line.deliveryMovementId ? (
-            <HistoricalEquivalenceReview line={line} />
+          {!line.requestedConversionValid && !line.deliveryMovementId ? (
+            canAdmin ? <HistoricalEquivalenceReview line={line} /> : (
+              <div role="alert" className="mb-1 rounded border border-amber-300 bg-amber-50 p-1.5 text-left text-[10px] text-amber-900">
+                <p className="font-semibold">{line.incompatibilityReason ?? "Revisar equivalencia histórica"}</p>
+                {line.incompatibilitySolution ? <p className="mt-0.5">{line.incompatibilitySolution}</p> : null}
+              </div>
+            )
           ) : null}
           <PreparedMeasurementDisplay
             line={line}
@@ -2669,6 +2787,11 @@ function DesktopOrderCells(props: CellProps) {
               : ""
           }`}
         >
+          {line.requestedConversionValid && line.physicalMeasurementRequired && !(line.deliveryActualWeightKg !== null && line.deliveryActualWeightKg > 0) ? (
+            <span className="mb-1 inline-block rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-800">
+              Peso físico obligatorio para descontar stock
+            </span>
+          ) : null}
           <MeasuredQuantityEditor
             label={`Peso real entrega ${line.productName}`}
             quantityValue={line.deliveredQuantity}

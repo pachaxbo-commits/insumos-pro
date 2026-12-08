@@ -3,8 +3,9 @@ import "server-only";
 import { unstable_noStore as noStore } from "next/cache";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { hasPhysicalOrderBasis, quantityUnitOptions, resolveRequestedBasePerSourceQuantity } from "@/lib/operational-matrix/quantity-units";
+import { quantityUnitOptions } from "@/lib/operational-matrix/quantity-units";
 import { resolveDeliveryOrigin } from "@/lib/operational-matrix/origin-distribution";
+import { evaluateStoredOrderLineCompatibility, normalizeUnitToken } from "@/lib/units/compatibility";
 import type {
   MatrixLine,
   MatrixOrder,
@@ -168,7 +169,7 @@ export async function getOperationalMatrixData(
     supabase.from("qb_unit_dimensions").select("id, code, is_active"),
     productIds.length
       ? supabase.from("qb_product_presentations")
-          .select("id, product_id, base_unit_id, symbol, name, conversion_factor_to_base, is_active")
+          .select("id, product_id, base_unit_id, symbol, name, conversion_factor_to_base, allow_order, is_active")
           .in("product_id", productIds).eq("is_active", true).order("sort_order")
       : Promise.resolve({ data: [], error: null }),
   ]);
@@ -362,37 +363,54 @@ export async function getOperationalMatrixData(
     );
     const requestedQuantity = numberOr(item.requested_quantity);
     const requestedBaseQuantity = numberOr(item.base_quantity);
-    const requestedConversion = resolveRequestedBasePerSourceQuantity(
+    const baseUnit = units.get(String(item.base_unit_id));
+    const sourceUnit = item.source_unit_id ? units.get(String(item.source_unit_id)) : undefined;
+    const itemPresentation = item.product_presentation_id
+      ? (presentationsResult.data ?? []).find((p) => String(p.id) === String(item.product_presentation_id))
+      : undefined;
+    const compatibility = evaluateStoredOrderLineCompatibility({
       requestedQuantity,
-      requestedBaseQuantity,
-      numberOr(item.conversion_factor_to_base),
-    );
-    const basePerSourceQuantity = requestedConversion.basePerSourceQuantity;
-    const physicalMeasurementRequired = Boolean(item.physical_measurement_required) &&
-      controlsActualWeight &&
-      dimensionsById.get(String(units.get(String(item.base_unit_id))?.dimension_id)) === "peso" &&
-      dimensionsById.get(String(units.get(String(item.source_unit_id))?.dimension_id)) === "unidad";
-    const requestedConversionValid = physicalMeasurementRequired || (requestedConversion.valid && hasPhysicalOrderBasis(
-      units.get(String(item.base_unit_id)), units.get(String(item.source_unit_id)),
-      item.product_presentation_id, physicalDimensionIds,
-      { sourceLabel: String(item.source_label), factor: numberOr(item.conversion_factor_to_base) },
-    ));
+      requestedBaseQuantity: item.base_quantity == null ? null : requestedBaseQuantity,
+      storedFactor: item.conversion_factor_to_base == null ? null : numberOr(item.conversion_factor_to_base),
+      storedPhysicalMeasurementRequired: Boolean(item.physical_measurement_required),
+      sourceLabel: String(item.source_label),
+      baseUnitSymbol: String(item.base_unit_symbol),
+      baseUnit,
+      sourceUnit,
+      presentationId: item.product_presentation_id ? String(item.product_presentation_id) : null,
+      presentation: itemPresentation,
+      controlsActualWeight,
+      allUnits: unitsResult.data ?? [],
+      dimensionsById,
+    });
+    const basePerSourceQuantity = compatibility.basePerSourceQuantity;
+    const physicalMeasurementRequired = compatibility.physicalMeasurementRequired;
+    const requestedConversionValid = compatibility.valid;
     const inventoryId = productSetting
       ? String(productSetting.base_inventory_unit_id ?? productSetting.inventory_unit_id ?? productSetting.base_unit_id ?? "")
       : "";
     const inventoryUnit = units.get(inventoryId);
-    const base = units.get(String(item.base_unit_id));
     const legacyKgInventory = inventoryUnit?.symbol.trim().toUpperCase() === "KG" &&
       Number(inventoryUnit.conversion_factor_to_base) === 1 &&
       (unitDimensionsResult.data ?? []).some((dimension) => dimension.id === inventoryUnit.dimension_id && dimension.code === "legacy_dump");
     const physicalKg = weightUnits.find((unit) => unit.code === "kg" && unit.kilograms === 1);
-    const historicalOptions = role !== "administrador" || requestedConversionValid || !base ||
-      physicalDimensionIds.includes(String(base.dimension_id)) ? undefined :
-      (legacyKgInventory && physicalKg
-        ? weightUnits.map((unit) => ({ id: unit.id, label: unit.symbol }))
-        : (allowedResult.data ?? []).filter((unit) => unit.product_id === item.product_id)
-          .map((allowed) => ({ id: String(allowed.id), label: units.get(String(allowed.unit_id))?.symbol ?? "" })))
-        .filter((option) => option.label.trim().toUpperCase() === String(item.source_label).trim().toUpperCase());
+    const normalizedSourceLabel = normalizeUnitToken(item.source_label);
+    const allowedHistoricalOptions = (allowedResult.data ?? [])
+      .filter((allowed) => allowed.product_id === item.product_id && allowed.unit_id)
+      .map((allowed) => {
+        const unit = units.get(String(allowed.unit_id));
+        return { id: String(allowed.id), label: String(unit?.symbol ?? "") };
+      })
+      .filter((option) => normalizeUnitToken(option.label) === normalizedSourceLabel);
+    const fallbackUnitOption = sourceUnit && normalizeUnitToken(sourceUnit.symbol) === normalizedSourceLabel
+      ? [{ id: String(sourceUnit.id), label: String(sourceUnit.symbol) }]
+      : (unitsResult.data ?? [])
+          .filter((unit) => unit.is_active && normalizeUnitToken(unit.symbol) === normalizedSourceLabel)
+          .slice(0, 1)
+          .map((unit) => ({ id: String(unit.id), label: String(unit.symbol) }));
+    const historicalOptions = role !== "administrador" || requestedConversionValid || compatibility.repairMode === null
+      ? undefined
+      : (allowedHistoricalOptions.length ? allowedHistoricalOptions : fallbackUnitOption);
     const preparationCheck = Boolean(prep?.preparation_check);
     const rawPreparedQuantity = numberOr(prep?.actual_quantity);
     const preparedQuantity = rawPreparedQuantity;
@@ -460,8 +478,11 @@ export async function getOperationalMatrixData(
       inventoryBaseUnitId: legacyKgInventory && physicalKg && physicalKg.id === item.base_unit_id
         ? physicalKg.id : inventoryId || null,
       historicalOptions,
+      incompatibilityReason: compatibility.reason,
+      incompatibilitySolution: compatibility.solutionHint,
+      historicalRepairMode: compatibility.repairMode,
       baseUnitSymbol: String(item.base_unit_symbol),
-      baseWeightFactorToKg: weightUnits.find((unit) => unit.id === item.base_unit_id)?.kilograms ?? null,
+      baseWeightFactorToKg: compatibility.baseWeightFactorToKg ?? weightUnits.find((unit) => unit.id === item.base_unit_id)?.kilograms ?? null,
       priceUnitSymbol,
       baseSalePrice:
         priceSetting?.base_sale_price !== null &&

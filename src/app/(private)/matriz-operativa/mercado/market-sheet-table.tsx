@@ -9,8 +9,47 @@ function formatQuantity(value: number) {
   );
 }
 
-function formatNullableQuantity(value: number | null) {
-  return value === null ? "Revisar" : formatQuantity(value);
+function formatPhysicalSummaryValue(
+  value: number | null,
+  unitSymbol: string,
+  provisionStatus: MarketSheetRow["provisionStatus"],
+  pendingCommercialSummary: string | null = null,
+) {
+  if (value !== null) {
+    return `${formatQuantity(value)} ${unitSymbol}`;
+  }
+  if (provisionStatus === "pending_weight") {
+    return pendingCommercialSummary
+      ? `Peso pendiente (${pendingCommercialSummary})`
+      : "Peso pendiente";
+  }
+  return "Revisar";
+}
+
+function commercialDiffersFromInventory(row: MarketSheetRow) {
+  return (
+    row.commercialUnitLabel.trim().toLocaleLowerCase("es") !==
+    row.inventoryUnitSymbol.trim().toLocaleLowerCase("es")
+  );
+}
+
+function formatUnitCell(row: MarketSheetRow) {
+  const differs = commercialDiffersFromInventory(row);
+  return (
+    <div className="space-y-0.5 leading-tight">
+      <span className="block font-semibold text-slate-900">{row.commercialUnitLabel}</span>
+      {row.commercialUnits.length > 1 ? (
+        <span className="block text-[9px] text-slate-600">
+          {row.commercialUnits.join(" / ")}
+        </span>
+      ) : null}
+      {differs ? (
+        <span className="block rounded bg-slate-100 px-1 py-0.5 text-[9px] font-medium text-slate-700">
+          Inv: {row.inventoryUnitSymbol}
+        </span>
+      ) : null}
+    </div>
+  );
 }
 
 export function MarketSheetTable({
@@ -33,7 +72,10 @@ export function MarketSheetTable({
             <th className="min-w-52 border border-slate-500 px-2 py-2 text-left">
               PRODUCTO
             </th>
-            <th className="border border-slate-500 px-2 py-2">UD</th>
+            <th className="border border-slate-500 px-2 py-2">
+              <div>UD</div>
+              <div className="text-[9px] font-normal text-slate-700">Comercial / Inv.</div>
+            </th>
             {model.customers.map((customer) => (
               <th key={customer.key} className="min-w-52 border border-slate-500 px-2 py-2 text-center">
                 <div>{customer.name}</div>
@@ -114,7 +156,11 @@ export function MarketSheetTable({
                   <tr key={row.key} style={{ backgroundColor: row.productColor ?? "#fff" }}>
                     <td>{rowIndex + 1}</td>
                     <td>{row.productName}</td>
-                    <td>{row.unit}</td>
+                    <td>
+                      {row.commercialUnitLabel}
+                      {row.commercialUnits.length > 1 ? ` (${row.commercialUnits.join(" / ")})` : ""}
+                      {commercialDiffersFromInventory(row) ? ` · Inv: ${row.inventoryUnitSymbol}` : ""}
+                    </td>
                     {customerIndexes.map((customerIndex) => (
                       <td key={customerIndex}>
                         {row.customerLines[customerIndex]?.map((line) => (
@@ -124,11 +170,19 @@ export function MarketSheetTable({
                         ))}
                       </td>
                     ))}
-                    <td>{formatNullableQuantity(row.requestedTotal)} {row.unit}</td>
-                    <td>{formatNullableQuantity(row.deliveredTotal)} {row.unit}</td>
-                    <td>{formatNullableQuantity(row.pendingTotal)} {row.unit}</td>
-                    <td>{formatNullableQuantity(row.stockAvailable)} {row.stockAvailable === null ? "" : row.unit}</td>
-                    <td>{row.toProvision === null ? "Revisar unidad" : row.pendingTotal === 0 ? "Sin pendiente" : `${formatQuantity(row.toProvision)} ${row.unit}`}</td>
+                    <td>{formatPhysicalSummaryValue(row.requestedTotal, row.inventoryUnitSymbol, row.provisionStatus, row.pendingWeightCommercialSummary)}</td>
+                    <td>{formatPhysicalSummaryValue(row.deliveredTotal, row.inventoryUnitSymbol, row.provisionStatus)}</td>
+                    <td>{formatPhysicalSummaryValue(row.pendingTotal, row.inventoryUnitSymbol, row.provisionStatus)}</td>
+                    <td>{row.stockAvailable === null ? "Revisar unidad" : `${formatQuantity(row.stockAvailable)} ${row.inventoryUnitSymbol}`}</td>
+                    <td>
+                      {row.provisionStatus === "pending_weight"
+                        ? "Peso pendiente"
+                        : row.toProvision === null
+                          ? "Revisar unidad"
+                          : row.pendingTotal === 0
+                            ? "Sin pendiente"
+                            : `${formatQuantity(row.toProvision)} ${row.inventoryUnitSymbol}`}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -150,7 +204,9 @@ function MarketSheetTableRow({ row, index, customers }: {
     <tr style={{ backgroundColor: row.productColor ?? "#FFFFFF" }} className="border-b border-slate-300">
       <td className="border-r border-slate-300 px-2 py-1 text-center font-mono">{index + 1}</td>
       <td className="border-r border-slate-300 px-2 py-1 font-medium text-slate-900">{row.productName}</td>
-      <td className="border-r border-slate-300 px-2 py-1 text-center font-medium text-slate-700">{row.unit}</td>
+      <td className="border-r border-slate-300 px-2 py-1 text-center font-medium text-slate-700">
+        {formatUnitCell(row)}
+      </td>
       {row.customerLines.map((lines, customerIndex) => (
         <td key={customers[customerIndex]?.key} aria-label={`${row.productName} para ${customers[customerIndex]?.name}: cantidad solicitada`}
           className="border-r border-slate-500 p-0">
@@ -163,15 +219,32 @@ function MarketSheetTableRow({ row, index, customers }: {
           </div>
         </td>
       ))}
-      <td className="border-r border-slate-400 bg-emerald-50 px-2 py-1 text-center font-bold text-slate-900">{formatNullableQuantity(row.requestedTotal)}</td>
-      <td className="border-r border-slate-300 bg-emerald-50 px-2 py-1 text-center font-medium text-slate-900">{formatNullableQuantity(row.deliveredTotal)}</td>
-      <td className="border-r border-slate-300 bg-amber-50 px-2 py-1 text-center font-medium text-slate-900">{formatNullableQuantity(row.pendingTotal)}</td>
-      <td className="border-r border-slate-300 bg-sky-50 px-2 py-1 text-center font-medium text-slate-900">{formatNullableQuantity(row.stockAvailable)}</td>
+      <td className="border-r border-slate-400 bg-emerald-50 px-2 py-1 text-center font-bold text-slate-900">
+        {formatPhysicalSummaryValue(row.requestedTotal, row.inventoryUnitSymbol, row.provisionStatus, row.pendingWeightCommercialSummary)}
+      </td>
+      <td className="border-r border-slate-300 bg-emerald-50 px-2 py-1 text-center font-medium text-slate-900">
+        {formatPhysicalSummaryValue(row.deliveredTotal, row.inventoryUnitSymbol, row.provisionStatus)}
+      </td>
+      <td className="border-r border-slate-300 bg-amber-50 px-2 py-1 text-center font-medium text-slate-900">
+        {formatPhysicalSummaryValue(row.pendingTotal, row.inventoryUnitSymbol, row.provisionStatus)}
+      </td>
+      <td className="border-r border-slate-300 bg-sky-50 px-2 py-1 text-center font-medium text-slate-900">
+        {row.stockAvailable === null ? "Revisar" : `${formatQuantity(row.stockAvailable)} ${row.inventoryUnitSymbol}`}
+      </td>
       <td className={`border-r border-slate-300 px-2 py-1 text-center font-bold ${row.isCoveredByStock === true ? "bg-emerald-100 text-emerald-900" : row.isCoveredByStock === false ? "bg-rose-50 text-rose-700" : "bg-amber-100 text-amber-900"}`}>
-        {row.toProvision === null ? <span className="font-semibold">Revisar unidad</span>
-          : row.toProvision > 0 ? formatQuantity(row.toProvision)
-            : row.pendingTotal === 0 ? <span className="inline-block rounded bg-slate-100 px-1 py-0.5 text-[9px] font-semibold text-slate-700">Sin pendiente</span>
-              : <span className="inline-block rounded bg-emerald-200 px-1 py-0.5 text-[9px] font-semibold text-emerald-800">Cubierto por stock</span>}
+        {row.provisionStatus === "pending_weight" ? (
+          <span className="inline-block rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-950">
+            Peso pendiente
+          </span>
+        ) : row.toProvision === null ? (
+          <span className="font-semibold">Revisar unidad</span>
+        ) : row.toProvision > 0 ? (
+          `${formatQuantity(row.toProvision)} ${row.inventoryUnitSymbol}`
+        ) : row.pendingTotal === 0 ? (
+          <span className="inline-block rounded bg-slate-100 px-1 py-0.5 text-[9px] font-semibold text-slate-700">Sin pendiente</span>
+        ) : (
+          <span className="inline-block rounded bg-emerald-200 px-1 py-0.5 text-[9px] font-semibold text-emerald-800">Cubierto por stock</span>
+        )}
       </td>
     </tr>
   );

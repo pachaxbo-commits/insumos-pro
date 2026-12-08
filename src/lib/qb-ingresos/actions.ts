@@ -398,7 +398,8 @@ export async function createQbMerchandiseReceiptAction(
     }
     const purchaseUnit = purchaseUnitResult.data;
     if (!purchaseUnit?.is_active || isCurrencyUnit(purchaseUnit) || purchaseUnit.dimension_id !== baseUnit.dimension_id ||
-      (dimensionCode === "legacy_dump" && purchaseUnit.id !== baseUnit.id)) {
+      (dimensionCode === "legacy_dump" && purchaseUnit.id !== baseUnit.id) ||
+      (dimensionCode === "unidad" && purchaseUnit.id !== baseUnit.id && Number(purchaseUnit.conversion_factor_to_base) === 1 && Number(baseUnit.conversion_factor_to_base) === 1)) {
       return { success: false, message: "La unidad seleccionada no es física o no es compatible con la unidad base del producto." };
     }
     const existingMapping = existingMappingResult.data;
@@ -486,6 +487,9 @@ export async function createQbMerchandiseReceiptAction(
     }
     if (dimensionCode === "legacy_dump" && sourceUnit.id !== baseUnit.id) {
       return { success: false, message: "Este producto usa unidades heredadas sin equivalencias seguras. Elige su unidad base o registra la presentación comercial sin equivalencia." };
+    }
+    if (dimensionCode === "unidad" && sourceUnit.id !== baseUnit.id && Number(sourceUnit.conversion_factor_to_base) === 1 && Number(baseUnit.conversion_factor_to_base) === 1) {
+      return { success: false, message: "Las presentaciones por envase o contenedor sin equivalencia fija deben registrarse como presentación configurada o compra comercial sin equivalencia." };
     }
 
     sourceKind = "universal_unit";

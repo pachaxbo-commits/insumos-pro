@@ -20,6 +20,22 @@ function columnLetter(column: number) {
   return result;
 }
 
+function formatUnitSummaryForExcel(item: MarketSheetModel["rows"][number]) {
+  const differs =
+    item.commercialUnitLabel.trim().toLocaleLowerCase("es") !==
+    item.inventoryUnitSymbol.trim().toLocaleLowerCase("es");
+  const commercialPart =
+    item.commercialUnits.length > 1
+      ? `${item.commercialUnitLabel} (${item.commercialUnits.join(" / ")})`
+      : item.commercialUnitLabel;
+  return differs ? `${commercialPart}\nInv: ${item.inventoryUnitSymbol}` : commercialPart;
+}
+
+function quantityUnitNumFmt(unitSymbol: string) {
+  const safe = unitSymbol.replace(/"/g, "");
+  return `0.### "${safe}"`;
+}
+
 function quantityText(value: number) {
   return new Intl.NumberFormat("es-BO", { maximumFractionDigits: 3 }).format(value);
 }
@@ -148,21 +164,26 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
   model.rows.forEach((item, index) => {
     const rowNumber = index + 6;
     const row = sheet.getRow(rowNumber);
+    const pendingRequestedText = item.provisionStatus === "pending_weight"
+      ? (item.pendingWeightCommercialSummary ? `Peso pendiente (${item.pendingWeightCommercialSummary})` : "Peso pendiente")
+      : "Revisar conversión";
+    const pendingText = item.provisionStatus === "pending_weight" ? "Peso pendiente" : "Revisar conversión";
+    const provisionText = item.provisionStatus === "pending_weight" ? "Peso pendiente" : "Revisar unidad";
     row.values = [
       index + 1,
       item.productName,
-      item.unit,
+      formatUnitSummaryForExcel(item),
       ...item.customerLines.flatMap((customerLines) => [
         customerLines.map((line) => {
           return `${quantityText(line.requestedQuantity)} ${line.requestedUnitLabel}`;
         }).join("\n"),
         null,
       ]),
-      item.requestedTotal ?? "Revisar conversión",
-      item.deliveredTotal ?? "Revisar conversión",
-      item.pendingTotal ?? "Revisar conversión",
+      item.requestedTotal ?? pendingRequestedText,
+      item.deliveredTotal ?? pendingText,
+      item.pendingTotal ?? pendingText,
       item.stockAvailable ?? "Revisar unidad",
-      item.toProvision ?? "Revisar unidad",
+      item.toProvision ?? provisionText,
     ];
     const longestCustomerBreakdown = Math.max(1, ...item.customerLines.map((customerLines) => customerLines.length));
     row.height = Math.max(24, longestCustomerBreakdown * 42);
@@ -176,9 +197,13 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
       cell.alignment = {
         horizontal: column === 2 ? "left" : "center",
         vertical: "middle",
-        wrapText: column === 2,
+        wrapText: column === 2 || column === 3 || column >= summaryStartColumn,
       };
-      if (column >= summaryStartColumn) cell.numFmt = "0.###";
+      if (column >= summaryStartColumn && typeof cell.value === "number") {
+        cell.numFmt = quantityUnitNumFmt(item.inventoryUnitSymbol);
+      } else if (column >= summaryStartColumn) {
+        cell.numFmt = "0.###";
+      }
       if (column >= 4 && column < 4 + model.customers.length * 2) {
         cell.alignment = { horizontal: "left", vertical: "top", wrapText: true };
       }
@@ -233,7 +258,7 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
 
   sheet.getColumn(1).width = 6;
   sheet.getColumn(2).width = 28;
-  sheet.getColumn(3).width = 12;
+  sheet.getColumn(3).width = 16;
   for (let index = 0; index < model.customers.length; index += 1) {
     sheet.getColumn(4 + index * 2).width = 36;
     sheet.getColumn(5 + index * 2).width = 12;

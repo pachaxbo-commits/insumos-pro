@@ -10,6 +10,12 @@ import {
   QB_ALLOWED_UNIT_CONTEXTS,
   QB_CLASSIFICATION_MODES,
 } from "@/types/products";
+import {
+  evaluateOrderUnitCompatibility,
+  isCurrencyUnitSymbol,
+  type UnitCompatibilityPresentation,
+  type UnitCompatibilityUnit,
+} from "@/lib/units/compatibility";
 
 type ActionState = {
   success: boolean;
@@ -98,14 +104,121 @@ function productMutationError(message: string) {
   if (message.includes(PRODUCT_UNIT_MOVEMENTS_MESSAGE)) {
     return PRODUCT_UNIT_MOVEMENTS_MESSAGE;
   }
+  if (message.includes("QB_WEIGHT_PRICE_REQUIRES_CONTROL")) {
+    return "Activa el control de peso real antes de usar una unidad de precio por peso en un producto controlado por unidades.";
+  }
+  if (message.includes("QB_CURRENCY_IS_NOT_QUANTITY_UNIT")) {
+    return "BS representa dinero, no una cantidad física. Elige KG, LIBRA, CUARTILLA, UNIDAD u otra unidad real.";
+  }
+  if (message.includes("No puedes desactivar el control de peso real")) {
+    return "No puedes desactivar el control de peso real mientras existan pedidos abiertos con medición de peso diferido.";
+  }
 
   return "No se pudo guardar el producto. Revisa los datos e inténtalo nuevamente.";
 }
 
 function isCurrencyQuantitySymbol(symbol: string) {
-  return ["BS", "BOB"].includes(
-    symbol.trim().toUpperCase().replaceAll(".", ""),
+  return isCurrencyUnitSymbol(symbol);
+}
+
+async function validateAllowedUnitCompatibility(
+  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
+  input: {
+    productId: string;
+    usageContext: string;
+    unitId: string | null;
+    presentationId: string | null;
+    isActive: boolean;
+  },
+): Promise<{ ok: true; deferredWeight: boolean } | { ok: false; message: string }> {
+  if (!input.isActive || input.usageContext !== "pedido") {
+    return { ok: true, deferredWeight: false };
+  }
+
+  const [productResult, settingsResult, unitsResult, dimensionsResult, presentationResult] =
+    await Promise.all([
+      supabase
+        .from("products")
+        .select("id, controls_actual_weight")
+        .eq("id", input.productId)
+        .maybeSingle<{ id: string; controls_actual_weight: boolean }>(),
+      supabase
+        .from("qb_product_unit_settings")
+        .select("product_id, base_unit_id, inventory_unit_id, base_inventory_unit_id")
+        .eq("product_id", input.productId)
+        .maybeSingle<{
+          product_id: string;
+          base_unit_id: string;
+          inventory_unit_id: string | null;
+          base_inventory_unit_id: string | null;
+        }>(),
+      supabase
+        .from("qb_units")
+        .select("id, dimension_id, code, name, symbol, conversion_factor_to_base, is_base, is_active"),
+      supabase.from("qb_unit_dimensions").select("id, code, is_active"),
+      input.presentationId
+        ? supabase
+            .from("qb_product_presentations")
+            .select(
+              "id, product_id, base_unit_id, name, symbol, base_quantity, conversion_factor_to_base, allow_order, allow_purchase, is_active",
+            )
+            .eq("id", input.presentationId)
+            .maybeSingle<UnitCompatibilityPresentation>()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+
+  if (
+    productResult.error ||
+    settingsResult.error ||
+    unitsResult.error ||
+    dimensionsResult.error ||
+    presentationResult.error
+  ) {
+    return {
+      ok: false,
+      message: "No se pudo validar la compatibilidad de la unidad con el inventario del producto.",
+    };
+  }
+
+  if (!settingsResult.data) {
+    return {
+      ok: false,
+      message: "Guarda primero las unidades base e inventario del producto antes de habilitar unidades de pedido.",
+    };
+  }
+
+  const allUnits = (unitsResult.data ?? []) as UnitCompatibilityUnit[];
+  const dimensionsById = new Map(
+    (dimensionsResult.data ?? []).map((dim) => [String(dim.id), String(dim.code)]),
   );
+  const baseUnitId =
+    settingsResult.data.base_inventory_unit_id ??
+    settingsResult.data.inventory_unit_id ??
+    settingsResult.data.base_unit_id;
+  const baseUnit = allUnits.find((unit) => unit.id === baseUnitId);
+  const sourceUnit = input.unitId
+    ? allUnits.find((unit) => unit.id === input.unitId)
+    : null;
+
+  const compatibility = evaluateOrderUnitCompatibility({
+    baseUnit,
+    controlsActualWeight: Boolean(productResult.data?.controls_actual_weight),
+    sourceUnit,
+    presentation: presentationResult.data,
+    allUnits,
+    dimensionsById,
+  });
+
+  if (!compatibility.valid) {
+    return {
+      ok: false,
+      message:
+        compatibility.message ??
+        "La unidad seleccionada no es compatible con la unidad física de inventario del producto.",
+    };
+  }
+
+  return { ok: true, deferredWeight: compatibility.physicalMeasurementRequired };
 }
 
 async function validatePhysicalProductUnits(
@@ -1156,6 +1269,17 @@ export async function upsertQbProductUnitSettingsAction(
     };
   }
 
+  const unitValidationError = await validatePhysicalProductUnits(
+    access.supabase,
+    [
+      parsed.data.base_inventory_unit_id,
+      parsed.data.base_price_unit_id,
+    ],
+  );
+  if (unitValidationError) {
+    return { success: false, message: unitValidationError };
+  }
+
   const { data: existingRow, error: lookupError } = await access.supabase
     .from("qb_product_unit_settings")
     .select("product_id, base_sale_price")
@@ -1596,6 +1720,36 @@ export async function createQbProductPresentationAction(
     };
   }
 
+  const unitValidationError = await validatePhysicalProductUnits(
+    access.supabase,
+    [parsed.data.contained_unit_id, parsed.data.base_unit_id],
+  );
+  if (unitValidationError) {
+    return { success: false, message: unitValidationError };
+  }
+
+  const { data: settingsRow } = await access.supabase
+    .from("qb_product_unit_settings")
+    .select("base_unit_id, inventory_unit_id, base_inventory_unit_id")
+    .eq("product_id", parsed.data.product_id)
+    .maybeSingle<{
+      base_unit_id: string;
+      inventory_unit_id: string | null;
+      base_inventory_unit_id: string | null;
+    }>();
+  const productInventoryUnitId =
+    settingsRow?.base_inventory_unit_id ??
+    settingsRow?.inventory_unit_id ??
+    settingsRow?.base_unit_id ??
+    null;
+  if (productInventoryUnitId && parsed.data.base_unit_id !== productInventoryUnitId) {
+    return {
+      success: false,
+      message:
+        "La unidad base de la presentación debe coincidir exactamente con la unidad física de inventario del producto.",
+    };
+  }
+
   const { error } = await access.supabase
     .from("qb_product_presentations")
     .insert({
@@ -1636,6 +1790,36 @@ export async function updateQbProductPresentationAction(
     };
   }
 
+  const unitValidationError = await validatePhysicalProductUnits(
+    access.supabase,
+    [parsed.data.contained_unit_id, parsed.data.base_unit_id],
+  );
+  if (unitValidationError) {
+    return { success: false, message: unitValidationError };
+  }
+
+  const { data: settingsRow } = await access.supabase
+    .from("qb_product_unit_settings")
+    .select("base_unit_id, inventory_unit_id, base_inventory_unit_id")
+    .eq("product_id", parsed.data.product_id)
+    .maybeSingle<{
+      base_unit_id: string;
+      inventory_unit_id: string | null;
+      base_inventory_unit_id: string | null;
+    }>();
+  const productInventoryUnitId =
+    settingsRow?.base_inventory_unit_id ??
+    settingsRow?.inventory_unit_id ??
+    settingsRow?.base_unit_id ??
+    null;
+  if (productInventoryUnitId && parsed.data.base_unit_id !== productInventoryUnitId) {
+    return {
+      success: false,
+      message:
+        "La unidad base de la presentación debe coincidir exactamente con la unidad física de inventario del producto.",
+    };
+  }
+
   const { error } = await access.supabase
     .from("qb_product_presentations")
     .update({ ...parsed.data, updated_by: access.userId })
@@ -1671,6 +1855,17 @@ export async function createQbProductAllowedUnitAction(
     };
   }
 
+  const compatibility = await validateAllowedUnitCompatibility(access.supabase, {
+    productId: parsed.data.product_id,
+    usageContext: parsed.data.usage_context,
+    unitId: parsed.data.unit_id,
+    presentationId: parsed.data.presentation_id,
+    isActive: parsed.data.is_active,
+  });
+  if (!compatibility.ok) {
+    return { success: false, message: compatibility.message };
+  }
+
   const { error } = await access.supabase
     .from("qb_product_allowed_units")
     .insert({
@@ -1684,7 +1879,9 @@ export async function createQbProductAllowedUnitAction(
   revalidateQbParametrization();
   return {
     success: true,
-    message: "Unidad permitida QB creada correctamente.",
+    message: compatibility.deferredWeight
+      ? "Unidad permitida QB creada con medición de peso diferido para Preparación/Entrega."
+      : "Unidad permitida QB creada correctamente.",
   };
 }
 
@@ -1714,6 +1911,17 @@ export async function updateQbProductAllowedUnitAction(
     };
   }
 
+  const compatibility = await validateAllowedUnitCompatibility(access.supabase, {
+    productId: parsed.data.product_id,
+    usageContext: parsed.data.usage_context,
+    unitId: parsed.data.unit_id,
+    presentationId: parsed.data.presentation_id,
+    isActive: parsed.data.is_active,
+  });
+  if (!compatibility.ok) {
+    return { success: false, message: compatibility.message };
+  }
+
   const { error } = await access.supabase
     .from("qb_product_allowed_units")
     .update({ ...parsed.data, updated_by: access.userId })
@@ -1724,7 +1932,9 @@ export async function updateQbProductAllowedUnitAction(
   revalidateQbParametrization();
   return {
     success: true,
-    message: "Unidad permitida QB actualizada correctamente.",
+    message: compatibility.deferredWeight
+      ? "Unidad permitida QB actualizada con medición de peso diferido para Preparación/Entrega."
+      : "Unidad permitida QB actualizada correctamente.",
   };
 }
 

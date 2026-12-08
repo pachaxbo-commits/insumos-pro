@@ -10,6 +10,7 @@ import {
   upsertQbProductUnitSettingsAction,
 } from "@/lib/products/actions";
 import { formatNumber } from "@/lib/format";
+import { isCurrencyUnitSymbol } from "@/lib/units/compatibility";
 import { cn } from "@/lib/utils";
 import { useActionToast } from "@/hooks/use-action-toast";
 import type {
@@ -176,6 +177,7 @@ function ProductQbSettingsForm({
   useActionToast(state);
   const defaultProductId = settings?.product_id ?? productId ?? "";
   const [selectedProductId, setSelectedProductId] = useState(defaultProductId);
+  const physicalUnits = units.filter((unit) => unit.is_active && !isCurrencyUnitSymbol(unit.symbol));
 
   return (
     <form action={formAction} className="space-y-4">
@@ -208,7 +210,7 @@ function ProductQbSettingsForm({
             }
           >
             <option value="">Seleccionar</option>
-            {units.map((unit) => (
+            {physicalUnits.map((unit) => (
               <option key={unit.id} value={unit.id}>
                 {unit.name} ({unit.symbol})
               </option>
@@ -222,7 +224,7 @@ function ProductQbSettingsForm({
             defaultValue={settings?.base_price_unit_id ?? settings?.base_unit_id ?? ""}
           >
             <option value="">Seleccionar</option>
-            {units.map((unit) => (
+            {physicalUnits.map((unit) => (
               <option key={unit.id} value={unit.id}>
                 {unit.name} ({unit.symbol})
               </option>
@@ -305,11 +307,16 @@ function ProductAllowedUnitForm({
   useActionToast(state);
   const defaultProductId = allowedUnit?.product_id ?? productId ?? "";
   const [selectedProductId, setSelectedProductId] = useState(defaultProductId);
+  const selectableUnits = units.filter((unit) => unit.is_active && !isCurrencyUnitSymbol(unit.symbol));
 
   return (
     <form action={formAction} className="space-y-4">
       {allowedUnit ? <input type="hidden" name="id" value={allowedUnit.id} /> : null}
       <FormMessage state={state} />
+      <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+        Las presentaciones comerciales sin peso fijo (CAJA, SACO, PAQUETE o UNIDAD sobre inventario en KG) requieren activar
+        &quot;Controla peso real&quot; en el producto (medición diferida) o crear una presentación con equivalencia fija.
+      </p>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-2">
           <Label>Producto</Label>
@@ -340,7 +347,7 @@ function ProductAllowedUnitForm({
           <Label>Unidad universal</Label>
           <NativeSelect name="unit_id" defaultValue={allowedUnit?.unit_id ?? ""}>
             <option value="">Sin unidad universal</option>
-            {units.map((unit) => (
+            {selectableUnits.map((unit) => (
               <option key={unit.id} value={unit.id}>
                 {unit.name} ({unit.symbol})
               </option>
