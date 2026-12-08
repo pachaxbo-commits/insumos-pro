@@ -99,7 +99,8 @@ export function getWarehousePurchaseUnits({
       unit.dimensionCode !== baseDimensionCode ||
       isCurrencyQuantitySymbol(unit.symbol) ||
       !Number.isFinite(unit.factorToBase) || unit.factorToBase <= 0 ||
-      (!isBaseUnit && (unit.dimensionCode === "legacy_dump" || baseDimensionCode === "legacy_dump"))
+      (!isBaseUnit && (unit.dimensionCode === "legacy_dump" || baseDimensionCode === "legacy_dump")) ||
+      (!isBaseUnit && baseDimensionCode === "unidad" && unit.factorToBase === 1 && baseFactorToBase === 1)
     ) return [];
 
     const existing = receptionUnitById.get(unit.id);

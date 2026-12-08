@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useActionToast } from "@/hooks/use-action-toast";
 import { createProductAction } from "@/lib/products/actions";
 import { usesActualWeightByDefault } from "@/lib/products/weight-control";
+import { isCurrencyUnitSymbol } from "@/lib/units/compatibility";
 import { cn } from "@/lib/utils";
 import type { ProductCategory, QbUnit } from "@/types/products";
 
@@ -41,7 +42,7 @@ export function NewProductDialog({
   );
   useActionToast(state);
   const activeCategories = categories.filter((category) => category.is_active);
-  const activeUnits = qbUnits.filter((unit) => unit.is_active);
+  const activeUnits = qbUnits.filter((unit) => unit.is_active && !isCurrencyUnitSymbol(unit.symbol));
   const [categoryId, setCategoryId] = useState("");
   const [controlsActualWeight, setControlsActualWeight] = useState("false");
 

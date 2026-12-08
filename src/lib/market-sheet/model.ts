@@ -18,6 +18,8 @@ export type MarketSheetLineRef = {
   requestedQuantity: number;
   requestedUnitLabel: string;
   requestedBaseQuantity: number;
+  physicalMeasurementRequired: boolean;
+  pendingWeightMeasurement: boolean;
   pendingBaseQuantity: number | null;
   /** Quantity shown in the delivery-selected unit only when its snapshot is verifiable. */
   deliveredQuantity: number;
@@ -66,6 +68,20 @@ export type MarketSheetRow = {
   unitReviewRequired: boolean;
   productColor: string | null;
   unit: string;
+  /** Physical inventory unit symbol (explicit alias of `unit`). */
+  inventoryUnitSymbol: string;
+  /** Requested commercial units across customers in this row. */
+  commercialUnits: string[];
+  /** Unique commercial unit symbol or "VARIAS" when multiple presentations exist. */
+  commercialUnitLabel: string;
+  /** True when at least one line in the row uses deferred physical weight. */
+  hasDeferredWeightLines: boolean;
+  /** True when at least one deferred-weight line still lacks a measured weight. */
+  pendingWeightMeasurement: boolean;
+  /** Commercial breakdown of lines still waiting for physical weight (e.g. "2 CAJA"). */
+  pendingWeightCommercialSummary: string | null;
+  /** Operational status of the provision summary row. */
+  provisionStatus: "ready" | "pending_weight" | "unit_review";
   /** Original commercial quantities in each customer's original units. */
   quantities: number[];
   /** Base-unit aggregates; null means a stored conversion cannot be trusted. */
@@ -177,6 +193,57 @@ export function baseQuantityAsRequestedUnit(
   return Number((baseQuantity * requestedQuantity / requestedBaseQuantity).toFixed(4));
 }
 
+function formatCommercialQuantity(value: number) {
+  return new Intl.NumberFormat("es-BO", { maximumFractionDigits: 3 }).format(value);
+}
+
+function summarizeCommercialUnits(entries: Array<{ label: string; quantity: number }>) {
+  const totals = new Map<string, { label: string; quantity: number }>();
+  for (const entry of entries) {
+    const cleanLabel = entry.label.trim();
+    if (!cleanLabel) continue;
+    const key = cleanLabel.toLocaleLowerCase("es");
+    const existing = totals.get(key);
+    if (existing) {
+      existing.quantity += entry.quantity;
+    } else {
+      totals.set(key, { label: cleanLabel, quantity: entry.quantity });
+    }
+  }
+  return [...totals.values()]
+    .map((item) => `${formatCommercialQuantity(roundQuantity(item.quantity))} ${item.label}`)
+    .join(" · ");
+}
+
+function resolveLineMeasuredBaseQuantity(line: MatrixLine) {
+  if (!line.physicalMeasurementRequired) {
+    return Math.max(line.requestedBaseQuantity, 0);
+  }
+  if (line.deliveredBaseQuantity > 0) {
+    return line.deliveredBaseQuantity;
+  }
+  if (line.preparedBaseQuantity > 0) {
+    return line.preparedBaseQuantity;
+  }
+  if (
+    line.preparationActualWeightKg !== null &&
+    line.preparationActualWeightKg > 0 &&
+    line.baseWeightFactorToKg &&
+    line.baseWeightFactorToKg > 0
+  ) {
+    return roundQuantity(line.preparationActualWeightKg / line.baseWeightFactorToKg);
+  }
+  if (
+    line.deliveryActualWeightKg !== null &&
+    line.deliveryActualWeightKg > 0 &&
+    line.baseWeightFactorToKg &&
+    line.baseWeightFactorToKg > 0
+  ) {
+    return roundQuantity(line.deliveryActualWeightKg / line.baseWeightFactorToKg);
+  }
+  return null;
+}
+
 export function buildMarketSheetModel(
   data: OperationalMatrixData,
 ): MarketSheetModel {
@@ -216,7 +283,19 @@ export function buildMarketSheetModel(
       const deliveredByCustomer = customers.map(() => 0);
       const pendingByCustomer = customers.map(() => 0);
       const conversionKnownByCustomer = customers.map(() => true);
+      const weightPendingByCustomer = customers.map(() => false);
+      const pendingWeightEntries: Array<{ label: string; quantity: number }> = [];
+      const commercialUnits: string[] = [];
+      const seenCommercialKeys = new Set<string>();
+
       for (const line of lines) {
+        const cleanCommercial = line.sourceLabel.trim() || first.baseUnitSymbol;
+        const commercialKey = cleanCommercial.toLocaleLowerCase("es");
+        if (!seenCommercialKeys.has(commercialKey)) {
+          seenCommercialKeys.add(commercialKey);
+          commercialUnits.push(cleanCommercial);
+        }
+
         const customerIndex = customerIndexByOrder.get(line.orderId);
         if (customerIndex === undefined) continue;
         quantities[customerIndex] += line.requestedQuantity;
@@ -224,33 +303,66 @@ export function buildMarketSheetModel(
           conversionKnownByCustomer[customerIndex] = false;
           continue;
         }
-        const requested = Math.max(line.requestedBaseQuantity, 0);
         const delivered = Math.max(line.deliveredBaseQuantity, 0);
-        requestedByCustomer[customerIndex] += requested;
         deliveredByCustomer[customerIndex] += delivered;
+
+        if (line.physicalMeasurementRequired) {
+          const measuredBase = resolveLineMeasuredBaseQuantity(line);
+          if (measuredBase === null || measuredBase <= 0) {
+            weightPendingByCustomer[customerIndex] = true;
+            pendingWeightEntries.push({
+              label: cleanCommercial,
+              quantity: line.requestedQuantity,
+            });
+            continue;
+          }
+          const effectiveRequested = Math.max(measuredBase, delivered);
+          requestedByCustomer[customerIndex] += effectiveRequested;
+          pendingByCustomer[customerIndex] += Math.max(effectiveRequested - delivered, 0);
+          continue;
+        }
+
+        const requested = Math.max(line.requestedBaseQuantity, 0);
+        requestedByCustomer[customerIndex] += requested;
         pendingByCustomer[customerIndex] += Math.max(requested - delivered, 0);
       }
+
+      const hasDeferredWeightLines = lines.some((line) => Boolean(line.physicalMeasurementRequired));
+      const pendingWeightMeasurement = pendingWeightEntries.length > 0;
+      const pendingWeightCommercialSummary = pendingWeightEntries.length
+        ? summarizeCommercialUnits(pendingWeightEntries)
+        : null;
       const requestedQuantities = requestedByCustomer.map((value, index) =>
-        conversionKnownByCustomer[index] ? roundQuantity(value) : null);
+        conversionKnownByCustomer[index] && !weightPendingByCustomer[index]
+          ? roundQuantity(value)
+          : null);
       const deliveredQuantities = deliveredByCustomer.map((value, index) =>
         conversionKnownByCustomer[index] ? roundQuantity(value) : null);
       const pendingQuantities = pendingByCustomer.map((value, index) =>
-        conversionKnownByCustomer[index] ? roundQuantity(value) : null);
+        conversionKnownByCustomer[index] && !weightPendingByCustomer[index]
+          ? roundQuantity(value)
+          : null);
       const allConversionsValid = lines.every((line) => line.requestedConversionValid !== false);
-      const requestedTotal = allConversionsValid
-        ? roundQuantity(requestedByCustomer.reduce((sum, value) => sum + value, 0))
-        : null;
-      const deliveredTotal = allConversionsValid
-        ? roundQuantity(deliveredByCustomer.reduce((sum, value) => sum + value, 0))
-        : null;
-      const pendingTotal = allConversionsValid
-        ? roundQuantity(pendingByCustomer.reduce((sum, value) => sum + value, 0))
-        : null;
       const inventoryUnitMismatch = lines.some((line) =>
         !line.inventoryBaseUnitId || line.inventoryBaseUnitId !== baseUnitKey(line),
       );
       const unitReviewRequired = (groupsPerProduct.get(first.productId) ?? 0) > 1 ||
         !allConversionsValid || inventoryUnitMismatch;
+      const provisionStatus: MarketSheetRow["provisionStatus"] = unitReviewRequired
+        ? "unit_review"
+        : pendingWeightMeasurement
+          ? "pending_weight"
+          : "ready";
+
+      const requestedTotal = allConversionsValid && !pendingWeightMeasurement
+        ? roundQuantity(requestedByCustomer.reduce((sum, value) => sum + value, 0))
+        : null;
+      const deliveredTotal = allConversionsValid
+        ? roundQuantity(deliveredByCustomer.reduce((sum, value) => sum + value, 0))
+        : null;
+      const pendingTotal = allConversionsValid && !pendingWeightMeasurement
+        ? roundQuantity(pendingByCustomer.reduce((sum, value) => sum + value, 0))
+        : null;
       const stockCurrent = Number(first.stockCurrent.toFixed(6));
       const stockAvailable = unitReviewRequired ? null : stockCurrent;
       const toProvision = unitReviewRequired || pendingTotal === null
@@ -286,15 +398,22 @@ export function buildMarketSheetModel(
       }
 
       const lineRefs: MarketSheetLineRef[] = lines.map((l) => {
+        const measuredBase = resolveLineMeasuredBaseQuantity(l);
+        const linePendingWeight = Boolean(l.physicalMeasurementRequired) && (measuredBase === null || measuredBase <= 0);
+        const effectiveRequestedBase = l.physicalMeasurementRequired
+          ? (measuredBase ?? 0)
+          : l.requestedBaseQuantity;
         return {
           orderItemId: l.orderItemId,
           orderId: l.orderId,
           preparationVersion: l.preparationVersion,
           requestedQuantity: l.requestedQuantity,
           requestedUnitLabel: l.sourceLabel,
-          requestedBaseQuantity: l.requestedBaseQuantity,
-          pendingBaseQuantity: l.requestedConversionValid !== false
-            ? roundQuantity(Math.max(l.requestedBaseQuantity - l.deliveredBaseQuantity, 0))
+          requestedBaseQuantity: effectiveRequestedBase,
+          physicalMeasurementRequired: Boolean(l.physicalMeasurementRequired),
+          pendingWeightMeasurement: linePendingWeight,
+          pendingBaseQuantity: l.requestedConversionValid !== false && !linePendingWeight
+            ? roundQuantity(Math.max(effectiveRequestedBase - l.deliveredBaseQuantity, 0))
             : null,
           deliveredQuantity: l.deliveredQuantity,
           deliveredDisplayQuantity: l.deliveredQuantity,
@@ -346,6 +465,13 @@ export function buildMarketSheetModel(
         unitReviewRequired,
         productColor: first.productColor,
         unit: first.baseUnitSymbol,
+        inventoryUnitSymbol: first.baseUnitSymbol,
+        commercialUnits,
+        commercialUnitLabel: commercialUnits.length === 1 ? commercialUnits[0] : "VARIAS",
+        hasDeferredWeightLines,
+        pendingWeightMeasurement,
+        pendingWeightCommercialSummary,
+        provisionStatus,
         quantities: quantities.map(roundQuantity),
         requestedQuantities,
         deliveredQuantities,

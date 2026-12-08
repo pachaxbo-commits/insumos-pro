@@ -5,6 +5,11 @@ import { z } from "zod";
 import { requireRoleAccess } from "@/lib/auth/session";
 import { getInternalOrderCreationData } from "@/lib/qb-orders/data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  evaluateOrderUnitCompatibility,
+  type UnitCompatibilityPresentation,
+  type UnitCompatibilityUnit,
+} from "@/lib/units/compatibility";
 import type {
   QbInternalOrderCreationData,
   QbRepeatableOrder,
@@ -58,8 +63,9 @@ type CurrentLineRow = {
   product_id: string;
   allowed_unit_id: string | null;
   requested_quantity: number | string;
-  base_quantity: number | string;
-  conversion_factor_to_base: number | string;
+  base_quantity: number | string | null;
+  conversion_factor_to_base: number | string | null;
+  physical_measurement_required?: boolean | null;
   customer_notes: string | null;
   sort_order: number;
 };
@@ -244,7 +250,7 @@ export async function getAverageRepeatableOrderAction(
       ? supabase
           .from("qb_order_items")
           .select(
-            "order_id, product_id, allowed_unit_id, requested_quantity, base_quantity, conversion_factor_to_base, customer_notes, sort_order",
+            "order_id, product_id, allowed_unit_id, requested_quantity, base_quantity, conversion_factor_to_base, physical_measurement_required, customer_notes, sort_order",
           )
           .in("order_id", selectedCurrentIds)
           .order("sort_order", { ascending: true })
@@ -296,14 +302,22 @@ export async function getAverageRepeatableOrderAction(
 
   const allowedRows = (allowedResult.data ?? []) as AllowedUnitRow[];
   const productIds = [...new Set(allowedRows.map((row) => row.product_id))];
-  const settingsResult = productIds.length
-    ? await supabase
-        .from("qb_product_unit_settings")
-        .select("product_id, base_unit_id")
-        .in("product_id", productIds)
-    : { data: [], error: null };
+  const [settingsResult, productsResult] = await Promise.all([
+    productIds.length
+      ? supabase
+          .from("qb_product_unit_settings")
+          .select("product_id, base_unit_id, inventory_unit_id, base_inventory_unit_id")
+          .in("product_id", productIds)
+      : Promise.resolve({ data: [], error: null }),
+    productIds.length
+      ? supabase
+          .from("products")
+          .select("id, controls_actual_weight")
+          .in("id", productIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
 
-  if (settingsResult.error) {
+  if (settingsResult.error || productsResult.error) {
     return {
       success: false,
       message: "No pudimos convertir las unidades del promedio.",
@@ -313,68 +327,66 @@ export async function getAverageRepeatableOrderAction(
   const baseUnitByProduct = new Map(
     (settingsResult.data ?? []).map((row) => [
       String(row.product_id),
-      String(row.base_unit_id),
+      String(row.base_inventory_unit_id ?? row.inventory_unit_id ?? row.base_unit_id),
     ]),
   );
-  const unitIds = [
-    ...new Set([
-      ...allowedRows
-        .map((row) => row.unit_id)
-        .filter((id): id is string => Boolean(id)),
-      ...baseUnitByProduct.values(),
+  const weightControlByProduct = new Map(
+    (productsResult.data ?? []).map((row) => [
+      String(row.id),
+      Boolean(row.controls_actual_weight),
     ]),
-  ];
+  );
   const presentationIds = allowedRows
     .map((row) => row.presentation_id)
     .filter((id): id is string => Boolean(id));
-  const [unitsResult, presentationsResult] = await Promise.all([
-    unitIds.length
-      ? supabase
-          .from("qb_units")
-          .select("id, conversion_factor_to_base")
-          .in("id", unitIds)
-      : Promise.resolve({ data: [], error: null }),
+  const [unitsResult, dimensionsResult, presentationsResult] = await Promise.all([
+    supabase
+      .from("qb_units")
+      .select("id, dimension_id, code, name, symbol, conversion_factor_to_base, is_base, is_active"),
+    supabase.from("qb_unit_dimensions").select("id, code, is_active"),
     presentationIds.length
       ? supabase
           .from("qb_product_presentations")
-          .select("id, conversion_factor_to_base")
+          .select("id, product_id, base_unit_id, name, symbol, base_quantity, conversion_factor_to_base, allow_order, is_active")
           .in("id", presentationIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
 
-  if (unitsResult.error || presentationsResult.error) {
+  if (unitsResult.error || dimensionsResult.error || presentationsResult.error) {
     return {
       success: false,
       message: "No pudimos convertir las unidades del promedio.",
     };
   }
 
-  const unitFactorById = new Map(
-    (unitsResult.data ?? []).map((row) => [
-      String(row.id),
-      positiveNumber(row.conversion_factor_to_base, 1),
-    ]),
+  const allUnits = (unitsResult.data ?? []) as UnitCompatibilityUnit[];
+  const unitById = new Map(allUnits.map((unit) => [unit.id, unit]));
+  const dimensionsById = new Map(
+    (dimensionsResult.data ?? []).map((dim) => [String(dim.id), String(dim.code)]),
   );
-  const presentationFactorById = new Map(
-    (presentationsResult.data ?? []).map((row) => [
+  const presentationById = new Map(
+    ((presentationsResult.data ?? []) as UnitCompatibilityPresentation[]).map((row) => [
       String(row.id),
-      positiveNumber(row.conversion_factor_to_base, 1),
+      row,
     ]),
   );
   const allowedById = new Map(allowedRows.map((row) => [row.id, row]));
-  const allowedFactor = (row: AllowedUnitRow | undefined) => {
-    if (!row) return 1;
-    if (row.presentation_id) {
-      return presentationFactorById.get(row.presentation_id) ?? 1;
-    }
-    const sourceFactor = row.unit_id
-      ? (unitFactorById.get(row.unit_id) ?? 1)
-      : 1;
+  const allowedCompatibility = (row: AllowedUnitRow | undefined) => {
+    if (!row) return null;
     const baseUnitId = baseUnitByProduct.get(row.product_id);
-    const baseFactor = baseUnitId
-      ? (unitFactorById.get(baseUnitId) ?? 1)
-      : 1;
-    return sourceFactor / baseFactor;
+    const baseUnit = baseUnitId ? unitById.get(baseUnitId) : undefined;
+    const sourceUnit = row.unit_id ? unitById.get(row.unit_id) : undefined;
+    const presentation = row.presentation_id
+      ? presentationById.get(row.presentation_id)
+      : undefined;
+    return evaluateOrderUnitCompatibility({
+      baseUnit,
+      controlsActualWeight: weightControlByProduct.get(row.product_id) ?? false,
+      sourceUnit,
+      presentation,
+      allUnits,
+      dimensionsById,
+    });
   };
 
   const currentLinesByOrder = new Map<string, CurrentLineRow[]>();
@@ -393,10 +405,12 @@ export async function getAverageRepeatableOrderAction(
   type Aggregate = {
     productId: string;
     allowedUnitId: string;
+    deferredWeight: boolean;
     factor: number;
     minimum: number;
     step: number;
     totalBaseQuantity: number;
+    totalCommercialQuantity: number;
     notes: string;
     firstSeen: number;
   };
@@ -412,18 +426,22 @@ export async function getAverageRepeatableOrderAction(
             quantity: positiveNumber(line.requested_quantity),
             baseQuantity: positiveNumber(line.base_quantity),
             factor: positiveNumber(line.conversion_factor_to_base),
+            deferredWeight: Boolean(line.physical_measurement_required),
             notes: line.customer_notes ?? "",
           }))
         : (legacyLinesByTemplate.get(sample.id) ?? []).map((line) => {
             const allowed = allowedById.get(line.allowed_unit_id);
-            const factor = allowedFactor(allowed);
+            const compatibility = allowedCompatibility(allowed);
+            const factor = compatibility?.conversionFactorToBase ?? 0;
             const quantity = positiveNumber(line.quantity);
+            const deferredWeight = Boolean(compatibility?.physicalMeasurementRequired);
             return {
               productId: line.product_id,
               allowedUnitId: line.allowed_unit_id,
               quantity,
-              baseQuantity: quantity * factor,
+              baseQuantity: deferredWeight ? 0 : quantity * factor,
               factor,
+              deferredWeight,
               notes: line.notes ?? "",
             };
           });
@@ -431,20 +449,36 @@ export async function getAverageRepeatableOrderAction(
     for (const line of lines) {
       if (!line.allowedUnitId || line.quantity <= 0) continue;
       const allowed = allowedById.get(line.allowedUnitId);
+      const compatibility = allowedCompatibility(allowed);
+      if (!allowed || !compatibility?.valid) continue;
+
       const existing = aggregates.get(line.productId);
       if (existing) {
-        existing.totalBaseQuantity += line.baseQuantity;
+        if (existing.deferredWeight) {
+          if (line.allowedUnitId === existing.allowedUnitId) {
+            existing.totalCommercialQuantity += line.quantity;
+          }
+        } else if (!line.deferredWeight && line.baseQuantity > 0) {
+          existing.totalBaseQuantity += line.baseQuantity;
+        }
         if (!existing.notes && line.notes.trim()) existing.notes = line.notes;
         continue;
       }
+
+      const resolvedDeferred = compatibility.physicalMeasurementRequired;
+      const resolvedFactor = compatibility.conversionFactorToBase ?? (line.factor > 0 ? line.factor : 1);
+      const lineBaseQty = line.baseQuantity > 0 ? line.baseQuantity : line.quantity * resolvedFactor;
+
       firstSeen += 1;
       aggregates.set(line.productId, {
         productId: line.productId,
         allowedUnitId: line.allowedUnitId,
-        factor: line.factor > 0 ? line.factor : allowedFactor(allowed),
-        minimum: positiveNumber(allowed?.min_quantity, 0.5),
-        step: positiveNumber(allowed?.quantity_step, 0.5),
-        totalBaseQuantity: line.baseQuantity,
+        deferredWeight: resolvedDeferred,
+        factor: resolvedFactor,
+        minimum: positiveNumber(allowed.min_quantity, 0.5),
+        step: positiveNumber(allowed.quantity_step, 0.5),
+        totalBaseQuantity: resolvedDeferred ? 0 : lineBaseQty,
+        totalCommercialQuantity: resolvedDeferred ? line.quantity : 0,
         notes: line.notes,
         firstSeen,
       });
@@ -458,7 +492,9 @@ export async function getAverageRepeatableOrderAction(
       allowedUnitId: item.allowedUnitId,
       inputMode: "quantity",
       quantity: snapAverageToUnit(
-        item.totalBaseQuantity / samples.length / item.factor,
+        item.deferredWeight
+          ? item.totalCommercialQuantity / samples.length
+          : item.totalBaseQuantity / samples.length / item.factor,
         item.minimum,
         item.step,
       ),

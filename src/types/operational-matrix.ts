@@ -63,6 +63,12 @@ export type MatrixLine = {
   /** False when stored order quantity/factor snapshots disagree or are incomplete. */
   requestedConversionValid: boolean;
   historicalOptions?: { id: string; label: string }[];
+  /** Exact operator-facing explanation when the stored conversion is invalid. */
+  incompatibilityReason?: string | null;
+  /** Suggested administrative solution for an invalid stored conversion. */
+  incompatibilitySolution?: string | null;
+  /** Audited repair available for a historical line. */
+  historicalRepairMode?: "known_conversion" | "deferred_weight" | null;
   requestedNote: string;
   requestedVersion: number;
   preparedQuantity: number;

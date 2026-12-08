@@ -261,7 +261,7 @@ export async function reviewHistoricalMatrixEquivalence(input: unknown): Promise
   const parsed = z.object({
     itemId: id, unitId: id, version,
     confirmation: z.object({
-      factor: z.number().finite().positive(),
+      factor: z.number().finite().positive().nullable(),
       preparationVersion: version.nullable(),
       deliveryVersion: version.nullable(),
       reason: z.string().trim().min(3).max(500),
