@@ -471,7 +471,9 @@ export function PublicCatalog({
                             >
                               {product.allowedUnits.map((unit) => (
                                 <option key={unit.id} value={unit.id}>
-                                  {unit.label}
+                                  {unit.label}{product.allowedUnits.some((other) => other.label === unit.label && other.kind !== unit.kind)
+                                    ? unit.kind === "product_presentation" ? " · cantidad fija" : " · unidad comercial"
+                                    : ""}
                                 </option>
                               ))}
                             </select>

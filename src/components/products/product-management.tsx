@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductPresentationsEditor, PresentationTariffForm } from "@/components/products/product-presentations-editor";
 import type { ChangeEventHandler, ReactNode } from "react";
 import { useActionState, useState } from "react";
 import Link from "next/link";
@@ -45,6 +46,9 @@ import type {
   ProductFilters,
   ProductWithRelations,
   QbProductUnitSettings,
+  QbProductPresentation,
+  QbProductAllowedUnit,
+  QbUnitDimension,
   QbUnit,
   UnitOfMeasure,
 } from "@/types/products";
@@ -91,6 +95,10 @@ type ProductManagementProps = {
   filters: ProductFilters;
   qbUnits: QbUnit[];
   qbProductUnitSettings: QbProductUnitSettings[];
+  qbProductPresentations: QbProductPresentation[];
+  qbProductAllowedUnits: QbProductAllowedUnit[];
+  qbUnitDimensions: QbUnitDimension[];
+  presentationTariffs: Record<string, number> | null;
   qbParametrizationWarning?: string;
   canManage: boolean;
   canManagePrice: boolean;
@@ -379,7 +387,7 @@ function ProductForm({
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2 border-b border-border/60 pb-2 pt-1">
-          <p className="text-sm font-semibold">Información general</p>
+          <p className="text-sm font-semibold">Datos del producto</p>
           <p className="text-xs text-muted-foreground">Identidad, categoría y estado del producto.</p>
         </div>
         <div className="space-y-2 md:col-span-2">
@@ -395,44 +403,6 @@ function ProductForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor={`${mode}-sku`}>SKU</Label>
-          <Input
-            id={`${mode}-sku`}
-            name="sku"
-            defaultValue={product?.sku ?? ""}
-            placeholder="VER-TOM-001"
-            className="rounded-xl"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor={`${mode}-matrix-color`}>Color en la matriz</Label>
-          <Input
-            id={`${mode}-matrix-color`}
-            name="matrix_color"
-            type="color"
-            defaultValue={product?.matrix_color ?? "#FFFFFF"}
-            className="h-10 cursor-pointer rounded-xl p-1"
-          />
-        </div>
-
-        <div className="space-y-2 md:col-span-2">
-          <Label>Control de peso real</Label>
-          <NativeSelect
-            name="controls_actual_weight"
-            defaultValue={String(product?.controls_actual_weight ?? false)}
-          >
-            <option value="false">Solo controlar cantidad / unidad</option>
-            <option value="true">Controlar también peso real en kg</option>
-          </NativeSelect>
-          <p className="text-xs text-muted-foreground">
-            Se recomienda para frutas, verduras y otros productos variables. El
-            recibo usará el peso solo si también existe un precio por kg, libra
-            u otra unidad de peso; no lo actives para envases cerrados.
-          </p>
-        </div>
-
-        <div className="space-y-2">
           <Label>Estado</Label>
           <NativeSelect
             name="is_active"
@@ -441,23 +411,6 @@ function ProductForm({
             <option value="true">Activo</option>
             <option value="false">Inactivo</option>
           </NativeSelect>
-        </div>
-
-        <div className="space-y-2 md:col-span-2">
-          <Label>Clasificacion de ingreso</Label>
-          <NativeSelect
-            name="requires_classification"
-            defaultValue={String(product?.requires_classification ?? false)}
-          >
-            <option value="false">No requiere clasificacion</option>
-            <option value="true">
-              Requiere clasificacion antes de ingresar a inventario
-            </option>
-          </NativeSelect>
-          <p className="text-xs text-muted-foreground">
-            Los productos que requieren clasificacion son solo de compra y no
-            pueden publicarse.
-          </p>
         </div>
 
         <div className="space-y-2">
@@ -478,124 +431,6 @@ function ProductForm({
                 </option>
               ))}
           </NativeSelect>
-        </div>
-
-        <div className="md:col-span-2 border-b border-border/60 pb-2 pt-3">
-          <p className="text-sm font-semibold">Unidades</p>
-          <p className="text-xs text-muted-foreground">Define cómo se mide, inventaría y entrega.</p>
-        </div>
-
-        <div className="space-y-2 md:col-span-2">
-          <Label>Unidad base</Label>
-          {unitLocked ? (
-            <input type="hidden" name="base_unit_id" value={baseUnitId} />
-          ) : null}
-          <NativeSelect
-            name={unitLocked ? undefined : "base_unit_id"}
-            defaultValue={baseUnitId}
-            disabled={unitLocked}
-            onChange={confirmUnitChange}
-            originalValue={baseUnitId}
-          >
-            <option value="">Seleccionar</option>
-            {availableQbUnits.map((unit) => (
-              <option
-                key={unit.id}
-                value={unit.id}
-                disabled={isCurrencyQuantityUnit(unit.symbol)}
-              >
-                {unit.name} ({unit.symbol})
-                {isCurrencyQuantityUnit(unit.symbol)
-                  ? " · no usar como cantidad"
-                  : ""}
-              </option>
-            ))}
-          </NativeSelect>
-          {unitLocked ? (
-            <p className="text-xs font-medium text-amber-700">
-              No puedes cambiar la unidad base porque este producto ya tiene
-              movimientos de inventario.
-            </p>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              La unidad es obligatoria. Las unidades de inventario, precio y
-              pedido se administran en la configuración operativa.
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <Label>Unidad de inventario</Label>
-          {unitLocked ? (
-            <input
-              type="hidden"
-              name="inventory_unit_id"
-              value={inventoryUnitId}
-            />
-          ) : null}
-          <NativeSelect
-            name={unitLocked ? undefined : "inventory_unit_id"}
-            defaultValue={inventoryUnitId}
-            disabled={unitLocked}
-            onChange={confirmUnitChange}
-            originalValue={inventoryUnitId}
-          >
-            <option value="">Seleccionar</option>
-            {availableQbUnits.map((unit) => (
-              <option
-                key={unit.id}
-                value={unit.id}
-                disabled={isCurrencyQuantityUnit(unit.symbol)}
-              >
-                {unit.name} ({unit.symbol})
-                {isCurrencyQuantityUnit(unit.symbol)
-                  ? " · no usar como cantidad"
-                  : ""}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-
-        <div className="space-y-2 md:col-span-2">
-          <Label>¿En qué unidad se entrega y cobra?</Label>
-          <NativeSelect name="price_unit_id" defaultValue={priceUnitId}>
-            <option value="">Seleccionar unidad física</option>
-            {availableQbUnits.map((unit) => (
-              <option
-                key={unit.id}
-                value={unit.id}
-                disabled={isCurrencyQuantityUnit(unit.symbol)}
-              >
-                {unit.name} ({unit.symbol})
-                {isCurrencyQuantityUnit(unit.symbol)
-                  ? " · no usar como cantidad"
-                  : ""}
-              </option>
-            ))}
-          </NativeSelect>
-          <p className="text-xs text-muted-foreground">
-            Ejemplo: si se entrega y cobra por libra, selecciona LIBRA. El monto
-            exacto se registra en el bloque de precio base.
-          </p>
-        </div>
-
-        <div className="md:col-span-2 border-b border-border/60 pb-2 pt-3">
-          <p className="text-sm font-semibold">Inventario</p>
-          <p className="text-xs text-muted-foreground">El stock actual se modifica únicamente desde Ajustar stock.</p>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor={`${mode}-stock-min`}>Stock minimo</Label>
-          <Input
-            id={`${mode}-stock-min`}
-            name="stock_min"
-            type="number"
-            min="0"
-            step="0.001"
-            defaultValue={product?.stock_min ?? 0}
-            required
-            className="rounded-xl"
-          />
         </div>
 
         {mode === "create" ? (
@@ -683,58 +518,224 @@ function ProductForm({
           />
         </div>
 
+        <div className="md:col-span-2 border-b border-border/60 pb-2 pt-3">
+          <p className="text-sm font-semibold">Inventario</p>
+          <p className="text-xs text-muted-foreground">Define cómo se mide, inventaría y entrega.</p>
+        </div>
+
         <div className="space-y-2">
-          <Label htmlFor={`${mode}-catalog-sort-order`}>Orden publico</Label>
+          <Label>Unidad de inventario</Label>
+          {unitLocked ? (
+            <input
+              type="hidden"
+              name="inventory_unit_id"
+              value={inventoryUnitId}
+            />
+          ) : null}
+          <NativeSelect
+            name={unitLocked ? undefined : "inventory_unit_id"}
+            defaultValue={inventoryUnitId}
+            disabled={unitLocked}
+            onChange={confirmUnitChange}
+            originalValue={inventoryUnitId}
+          >
+            <option value="">Seleccionar</option>
+            {availableQbUnits.map((unit) => (
+              <option
+                key={unit.id}
+                value={unit.id}
+                disabled={isCurrencyQuantityUnit(unit.symbol)}
+              >
+                {unit.name} ({unit.symbol})
+                {isCurrencyQuantityUnit(unit.symbol)
+                  ? " · no usar como cantidad"
+                  : ""}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor={`${mode}-stock-min`}>Stock minimo</Label>
           <Input
-            id={`${mode}-catalog-sort-order`}
-            name="catalog_sort_order"
+            id={`${mode}-stock-min`}
+            name="stock_min"
             type="number"
             min="0"
-            step="1"
-            defaultValue={product?.catalog_sort_order ?? 0}
-            required
-            className="rounded-xl"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor={`${mode}-catalog-min-quantity`}>
-            Cantidad minima
-          </Label>
-          <Input
-            id={`${mode}-catalog-min-quantity`}
-            name="catalog_min_quantity"
-            type="number"
-            min="0.001"
             step="0.001"
-            defaultValue={product?.catalog_min_quantity ?? 1}
+            defaultValue={product?.stock_min ?? 0}
             required
             className="rounded-xl"
           />
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor={`${mode}-catalog-quantity-step`}>
-            Incremento permitido
-          </Label>
-          <Input
-            id={`${mode}-catalog-quantity-step`}
-            name="catalog_quantity_step"
-            type="number"
-            min="0.001"
-            step="0.001"
-            defaultValue={product?.catalog_quantity_step ?? 1}
-            required
-            className="rounded-xl"
-          />
-        </div>
+        <details className="rounded-xl border p-4 md:col-span-2">
+          <summary className="cursor-pointer text-sm font-medium">Opciones avanzadas del producto</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor={`${mode}-sku`}>SKU</Label>
+              <Input
+                id={`${mode}-sku`}
+                name="sku"
+                defaultValue={product?.sku ?? ""}
+                placeholder="VER-TOM-001"
+                className="rounded-xl"
+              />
+            </div>
 
-        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs leading-5 text-muted-foreground md:col-span-2">
-          El stock se modifica mediante Ingresos y Entregas. El precio base, la
-          unidad de precio, las presentaciones y la visibilidad se configuran
-          despues de guardar el producto. El catalogo nunca muestra costo, stock
-          exacto, proveedor ni margen.
-        </p>
+            <div className="space-y-2">
+              <Label htmlFor={`${mode}-matrix-color`}>Color en la matriz</Label>
+              <Input
+                id={`${mode}-matrix-color`}
+                name="matrix_color"
+                type="color"
+                defaultValue={product?.matrix_color ?? "#FFFFFF"}
+                className="h-10 cursor-pointer rounded-xl p-1"
+              />
+            </div>
+
+            <div className="space-y-2 md:col-span-2">
+              <Label>Control de peso real</Label>
+              <NativeSelect
+                name="controls_actual_weight"
+                defaultValue={String(product?.controls_actual_weight ?? false)}
+              >
+                <option value="false">Solo controlar cantidad / unidad</option>
+                <option value="true">Controlar también peso real en kg</option>
+              </NativeSelect>
+              <p className="text-xs text-muted-foreground">
+                Se recomienda para frutas, verduras y otros productos variables. El
+                recibo usará el peso solo si también existe un precio por kg, libra
+                u otra unidad de peso; no lo actives para envases cerrados.
+              </p>
+            </div>
+
+            <div className="space-y-2 md:col-span-2">
+              <Label>Clasificacion de ingreso</Label>
+              <NativeSelect
+                name="requires_classification"
+                defaultValue={String(product?.requires_classification ?? false)}
+              >
+                <option value="false">No requiere clasificacion</option>
+                <option value="true">
+                  Requiere clasificacion antes de ingresar a inventario
+                </option>
+              </NativeSelect>
+              <p className="text-xs text-muted-foreground">
+                Los productos que requieren clasificacion son solo de compra y no
+                pueden publicarse.
+              </p>
+            </div>
+
+            <div className="space-y-2 md:col-span-2">
+              <Label>Unidad base</Label>
+              {unitLocked ? (
+                <input type="hidden" name="base_unit_id" value={baseUnitId} />
+              ) : null}
+              <NativeSelect
+                name={unitLocked ? undefined : "base_unit_id"}
+                defaultValue={baseUnitId}
+                disabled={unitLocked}
+                onChange={confirmUnitChange}
+                originalValue={baseUnitId}
+              >
+                <option value="">Seleccionar</option>
+                {availableQbUnits.map((unit) => (
+                  <option
+                    key={unit.id}
+                    value={unit.id}
+                    disabled={isCurrencyQuantityUnit(unit.symbol)}
+                  >
+                    {unit.name} ({unit.symbol})
+                    {isCurrencyQuantityUnit(unit.symbol)
+                      ? " · no usar como cantidad"
+                      : ""}
+                  </option>
+                ))}
+              </NativeSelect>
+              {unitLocked ? (
+                <p className="text-xs font-medium text-amber-700">
+                  Este producto tiene saldo o movimientos de inventario. Los cambios de unidad requieren una corrección autorizada.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  La unidad es obligatoria. Las unidades de inventario, precio y
+                  pedido se administran en la configuración operativa.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2 md:col-span-2">
+              <Label>¿En qué unidad se entrega y cobra?</Label>
+              <NativeSelect name="price_unit_id" defaultValue={priceUnitId}>
+                <option value="">Seleccionar unidad física</option>
+                {availableQbUnits.map((unit) => (
+                  <option
+                    key={unit.id}
+                    value={unit.id}
+                    disabled={isCurrencyQuantityUnit(unit.symbol)}
+                  >
+                    {unit.name} ({unit.symbol})
+                    {isCurrencyQuantityUnit(unit.symbol)
+                      ? " · no usar como cantidad"
+                      : ""}
+                  </option>
+                ))}
+              </NativeSelect>
+              <p className="text-xs text-muted-foreground">
+                Ejemplo: si se entrega y cobra por libra, selecciona LIBRA. El monto
+                exacto se registra en el bloque de precio base.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor={`${mode}-catalog-sort-order`}>Orden publico</Label>
+              <Input
+                id={`${mode}-catalog-sort-order`}
+                name="catalog_sort_order"
+                type="number"
+                min="0"
+                step="1"
+                defaultValue={product?.catalog_sort_order ?? 0}
+                required
+                className="rounded-xl"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor={`${mode}-catalog-min-quantity`}>
+                Cantidad minima
+              </Label>
+              <Input
+                id={`${mode}-catalog-min-quantity`}
+                name="catalog_min_quantity"
+                type="number"
+                min="0.001"
+                step="0.001"
+                defaultValue={product?.catalog_min_quantity ?? 1}
+                required
+                className="rounded-xl"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor={`${mode}-catalog-quantity-step`}>
+                Incremento permitido
+              </Label>
+              <Input
+                id={`${mode}-catalog-quantity-step`}
+                name="catalog_quantity_step"
+                type="number"
+                min="0.001"
+                step="0.001"
+                defaultValue={product?.catalog_quantity_step ?? 1}
+                required
+                className="rounded-xl"
+              />
+            </div>
+
+          </div>
+        </details>
       </div>
 
       <DialogFooter>
@@ -1084,6 +1085,10 @@ export function ProductManagement({
   filters,
   qbUnits,
   qbProductUnitSettings,
+  qbProductPresentations,
+  qbProductAllowedUnits,
+  qbUnitDimensions,
+  presentationTariffs,
   qbParametrizationWarning,
   canManage,
   canManagePrice,
@@ -1304,19 +1309,38 @@ export function ProductManagement({
                                   qbSettings={qbSettingsByProduct.get(
                                     product.id,
                                   )}
-                                  unitLocked={productsWithMovements.has(
-                                    product.id,
-                                  )}
+                                  unitLocked={Number(product.stock_current) !== 0 || productsWithMovements.has(product.id)}
                                 />
-                                {qbSettingsByProduct.has(product.id) && (
-                                  <CatalogVisibilityForm settings={qbSettingsByProduct.get(product.id)!} />
-                                )}
+                                <ProductPresentationsEditor
+                                  productId={product.id}
+                                  unit={qbUnits.find((unit) => {
+                                    const settings = qbSettingsByProduct.get(product.id);
+                                    return unit.id === (settings?.base_inventory_unit_id ?? settings?.inventory_unit_id ?? settings?.base_unit_id);
+                                  })}
+                                  units={qbUnits}
+                                  dimensions={qbUnitDimensions}
+                                  controlsActualWeight={Boolean(product.controls_actual_weight)}
+                                  allowedUnits={qbProductAllowedUnits.filter((allowed) => allowed.product_id === product.id)}
+                                  presentations={qbProductPresentations.filter((presentation) => presentation.product_id === product.id)}
+                                />
+                                <h3 className="font-semibold">Precios</h3>
+                                {canManagePrice && presentationTariffs && qbProductPresentations
+                                  .filter((presentation) => presentation.product_id === product.id && presentation.is_active && (presentation.allow_order || presentation.allow_sale))
+                                  .map((presentation) => (
+                                    <PresentationTariffForm key={presentation.id} presentation={presentation}
+                                      amount={presentationTariffs[presentation.id] ?? null} />
+                                  ))}
                                 <ProductPricingEditor
                                   product={product}
                                   settings={qbSettingsByProduct.get(product.id)}
                                   units={qbUnits}
                                   canManage={canManagePrice}
                                 />
+                                <details className="space-y-3 rounded-xl border p-4">
+                                  <summary className="cursor-pointer text-sm font-medium">Configuración avanzada</summary>
+                                {qbSettingsByProduct.has(product.id) && (
+                                  <CatalogVisibilityForm settings={qbSettingsByProduct.get(product.id)!} />
+                                )}
                                 <ProductAmountModeControl
                                   productId={product.id}
                                   enabled={Boolean(
@@ -1331,6 +1355,7 @@ export function ProductManagement({
                                     canManage={canManage}
                                   />
                                 ) : null}
+                                </details>
                               </DialogContent>
                             </Dialog>
                             {product.is_active ? (

@@ -82,6 +82,7 @@ type ReceiptLineRow = {
   actual_weight_kg?: number | string | null;
   commercial_quantity_snapshot?: number | string | null;
   commercial_unit_label_snapshot?: string | null;
+  commercial_tariff_unit_snapshot?: string | null;
   base_unit_id?: string | null;
   base_unit_symbol: string;
   visible_unit_label: string;
@@ -622,6 +623,7 @@ async function getReceiptParts(
         actualWeightKilograms: nullableNumberValue(row.actual_weight_kg),
         commercialQuantitySnapshot: nullableNumberValue(row.commercial_quantity_snapshot),
         commercialUnitLabelSnapshot: row.commercial_unit_label_snapshot ?? null,
+        commercialTariffUnitSnapshot: row.commercial_tariff_unit_snapshot ?? null,
         baseUnitSymbol: row.base_unit_symbol,
         visibleUnitLabel: row.visible_unit_label,
         inputMode: row.order_input_mode,

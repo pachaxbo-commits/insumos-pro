@@ -208,7 +208,7 @@ export function ReceiptDocument({
                     {!isSimpleCustomerReceipt ? <td className="py-3 pr-3 text-right">
                       {line.inputMode === "amount_bs"
                         ? `Importe fijo ${money(line.requestedAmountBs)}`
-                        : line.finalUnitPrice === null ? "Precio pendiente" : money(line.finalUnitPrice) + "/" + line.baseUnitSymbol}
+                        : line.finalUnitPrice === null ? "Precio pendiente" : money(line.finalUnitPrice) + "/" + (line.commercialTariffUnitSnapshot ?? line.baseUnitSymbol)}
                     </td> : null}
                     <td className="py-3 text-right font-semibold">
                       <span className={isSimpleCustomerReceipt ? "text-lg font-extrabold" : undefined}>{money(line.lineTotal)}</span>

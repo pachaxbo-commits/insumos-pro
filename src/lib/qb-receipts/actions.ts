@@ -534,3 +534,29 @@ export async function setQbReceiptPurchaseCostsAction(
     message: "Costos de compra guardados para administración.",
   };
 }
+
+export async function resolveQbReceiptPresentationTariffAction(
+  _previous: QbReceiptActionState,
+  formData: FormData,
+): Promise<QbReceiptActionState> {
+  const { user } = await requireRoleAccess("/recibos");
+  if (user.role !== "administrador") return initialFailure("Se requiere acceso de administrador.");
+  const fields = z.object({
+    line_id: z.uuid(),
+    receipt_id: z.uuid(),
+    amount: z.string().regex(/^\d{1,10}(?:\.\d{1,4})?$/),
+    reason: z.string().trim().min(3).max(500),
+  }).safeParse(Object.fromEntries(formData));
+  if (!fields.success) return initialFailure("Ingresa la tarifa aprobada y el motivo.");
+  const { supabase, state } = await getSupabaseOrState();
+  if (!supabase) return state;
+  const { error } = await supabase.rpc("resolve_qb_receipt_presentation_tariff", {
+    p_line_id: fields.data.line_id,
+    p_amount: Number(fields.data.amount),
+    p_reason: fields.data.reason,
+  });
+  if (error) return initialFailure(error.message);
+  revalidatePath("/recibos");
+  revalidatePath(`/recibos/${fields.data.receipt_id}`);
+  return { success: true, message: "Tarifa aprobada para este pedido." };
+}

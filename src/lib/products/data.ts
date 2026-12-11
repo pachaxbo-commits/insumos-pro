@@ -188,7 +188,7 @@ async function loadQbParametrizationData(
     allowedUnitsResult,
     classificationOutputsResult,
   ] = await Promise.all([
-    scope === "full"
+    scope === "full" || includeFinancial
       ? supabase
           .from("qb_unit_dimensions")
           .select(
@@ -197,20 +197,29 @@ async function loadQbParametrizationData(
           .order("sort_order", { ascending: true })
           .order("name", { ascending: true })
       : Promise.resolve({ data: [], error: null }),
-    scope === "full" && productIds.length
+    includeFinancial && productIds.length
       ? queryByProductIdChunks<QbProductPresentation>(productIds, async (chunk) => {
-          const res = await supabase
-            .from("qb_product_presentations")
-            .select(
-              "id, product_id, name, symbol, contained_quantity, contained_unit_id, base_quantity, base_unit_id, conversion_factor_to_base, allow_purchase, allow_order, allow_sale, allow_inventory, is_active, sort_order, notes, created_by, updated_by, created_at, updated_at",
-            )
-            .in("product_id", chunk)
-            .order("sort_order", { ascending: true })
-            .order("name", { ascending: true });
-          return { data: (res.data ?? null) as QbProductPresentation[] | null, error: res.error };
+          const pageSize = 1000;
+          const presentations: QbProductPresentation[] = [];
+          for (let from = 0; ; from += pageSize) {
+            const result = await supabase
+              .from("qb_product_presentations")
+              .select(
+                "id, product_id, name, symbol, contained_quantity, contained_unit_id, base_quantity, base_unit_id, conversion_factor_to_base, allow_purchase, allow_order, allow_sale, allow_inventory, is_active, sort_order, notes, created_by, updated_by, created_at, updated_at",
+              )
+              .in("product_id", chunk)
+              .order("sort_order", { ascending: true })
+              .order("name", { ascending: true })
+              .order("id", { ascending: true })
+              .range(from, from + pageSize - 1);
+            if (result.error) return { data: null, error: result.error };
+            const page = (result.data ?? []) as QbProductPresentation[];
+            presentations.push(...page);
+            if (page.length < pageSize) return { data: presentations, error: null };
+          }
         })
       : Promise.resolve({ data: [], error: null }),
-    scope === "full" && productIds.length
+    (scope === "full" || includeFinancial) && productIds.length
       ? loadAllAllowedUnits(supabase, productIds)
       : Promise.resolve({ data: [], error: null }),
     scope === "full" && productIds.length
