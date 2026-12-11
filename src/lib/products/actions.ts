@@ -20,6 +20,7 @@ import {
 type ActionState = {
   success: boolean;
   message?: string;
+  productName?: string;
 };
 
 const booleanField = z.union([
@@ -601,7 +602,12 @@ export async function createProductAction(
 
   if (!access.allowed) return { success: false, message: access.message };
 
-  const parsed = productSchema.safeParse(Object.fromEntries(formData));
+  const fields = Object.fromEntries(formData);
+  const parsed = productSchema.safeParse({
+    ...fields,
+    base_unit_id: fields.base_unit_id || fields.inventory_unit_id,
+    price_unit_id: fields.price_unit_id || fields.inventory_unit_id,
+  });
 
   if (!parsed.success) {
     return {
@@ -676,7 +682,7 @@ export async function createProductAction(
   }
 
   revalidateProducts();
-  return { success: true, message: "Producto creado correctamente." };
+  return { success: true, message: "Producto creado correctamente.", productName: parsed.data.name };
 }
 
 export async function updateProductAction(
@@ -2017,4 +2023,61 @@ export async function saveQbProductClassificationConfigurationAction(
     success: true,
     message: "Productos resultantes guardados correctamente.",
   };
+}
+
+export async function saveProductPresentationAction(
+  _previousState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const access = await assertCanMutateProducts();
+  if (!access.allowed) return { success: false, message: access.message };
+  const parsed = z.object({
+    product_id: z.uuid(),
+    id: z.uuid().optional(),
+    expected_updated_at: z.iso.datetime({ offset: true }).optional(),
+    name: z.string().trim().min(1).max(100),
+    symbol: z.string().trim().min(1).max(24),
+    quantity: z.coerce.number().min(0.000001).max(999999999),
+  }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { success: false, message: "Revisa los datos de la presentación." };
+  const { data } = parsed;
+  const { error } = await access.supabase.rpc("save_qb_product_presentation", {
+    p_product_id: data.product_id,
+    p_id: data.id ?? null,
+    p_expected_updated_at: data.expected_updated_at ?? null,
+    p_name: data.name,
+    p_symbol: data.symbol,
+    p_quantity: data.quantity,
+    p_purchase: formData.has("purchase"),
+    p_order: formData.has("order"),
+    p_sale: formData.has("sale"),
+    p_active: formData.has("active"),
+  });
+  if (error) return { success: false, message: error.message };
+
+  revalidateQbParametrization();
+  revalidatePath("/catalogo");
+  revalidatePath("/pedidos");
+  revalidatePath("/ingresos/compras-almacen");
+  return { success: true, message: "Presentación guardada." };
+}
+
+export async function savePresentationTariffAction(
+  _previousState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const access = await assertCanMutateProducts();
+  if (!access.allowed) return { success: false, message: access.message };
+  const id = z.uuid().safeParse(formData.get("presentation_id"));
+  const amount = z.string().regex(/^(?:\d{1,10}(?:\.\d{1,4})?)?$/).safeParse(formData.get("amount"));
+  if (!id.success || !amount.success || (amount.data && Number(amount.data) <= 0)) {
+    return { success: false, message: "Revisa la tarifa comercial." };
+  }
+  const tariffs = access.supabase.from("qb_product_presentation_tariffs");
+  const { error } = amount.data
+    ? await tariffs.upsert({ presentation_id: id.data, amount: Number(amount.data) })
+    : await tariffs.delete().eq("presentation_id", id.data);
+  if (error) return { success: false, message: error.message };
+  revalidatePath("/productos");
+  return { success: true, message: "Tarifa guardada." };
 }

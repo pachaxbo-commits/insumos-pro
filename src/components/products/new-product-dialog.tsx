@@ -1,12 +1,14 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { PackagePlus, Save } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogClose,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -23,7 +25,7 @@ import { isCurrencyUnitSymbol } from "@/lib/units/compatibility";
 import { cn } from "@/lib/utils";
 import type { ProductCategory, QbUnit } from "@/types/products";
 
-type ActionState = { success: boolean; message?: string };
+type ActionState = { success: boolean; message?: string; productName?: string };
 
 const initialState: ActionState = { success: false };
 const selectClassName =
@@ -44,6 +46,7 @@ export function NewProductDialog({
   const activeCategories = categories.filter((category) => category.is_active);
   const activeUnits = qbUnits.filter((unit) => unit.is_active && !isCurrencyUnitSymbol(unit.symbol));
   const [categoryId, setCategoryId] = useState("");
+  const [inventoryUnit, setInventoryUnit] = useState("");
   const [controlsActualWeight, setControlsActualWeight] = useState("false");
 
   function selectCategory(value: string) {
@@ -89,6 +92,7 @@ export function NewProductDialog({
           ) : null}
 
           <div className="grid gap-4 md:grid-cols-2">
+            <h3 className="font-semibold md:col-span-2">Datos del producto</h3>
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="create-name">Nombre</Label>
               <Input
@@ -101,6 +105,89 @@ export function NewProductDialog({
               />
             </div>
 
+            <div className="space-y-2">
+              <Label>Categoría</Label>
+              <select
+                name="category_id"
+                value={categoryId}
+                onChange={(event) => selectCategory(event.target.value)}
+                className={selectClassName}
+              >
+                <option value="">Sin categoría</option>
+                {activeCategories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <h3 className="font-semibold md:col-span-2">Inventario</h3>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">Unidad de inventario</span>
+              <select name="inventory_unit_id" required value={inventoryUnit}
+                onChange={(event) => setInventoryUnit(event.target.value)} className={selectClassName}>
+                <option value="" disabled>Seleccionar</option>
+                {activeUnits.map((unit) => (
+                  <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>
+                ))}
+              </select>
+            </label>
+            <div className="space-y-2">
+              <Label htmlFor="create-stock-min">Stock mínimo</Label>
+              <Input
+                id="create-stock-min"
+                name="stock_min"
+                type="number"
+                min="0"
+                step="0.001"
+                defaultValue="0"
+                required
+                className="rounded-xl"
+              />
+            </div>
+
+          </div>
+
+          <section className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
+            <div>
+              <h3 className="font-semibold">Presentaciones</h3>
+              <p className="text-sm text-muted-foreground">Después de guardar podrás agregar cajas, sacos y otros empaques.</p>
+            </div>
+            <div>
+              <h3 className="font-semibold">Precios</h3>
+              <p className="text-sm text-muted-foreground">Después de guardar podrás registrar el precio de venta.</p>
+            </div>
+            {state.productName && (
+              <Button asChild variant="outline" className="sm:col-span-2">
+                <DialogClose asChild>
+                  <Link href={"/productos?q=" + encodeURIComponent(state.productName)}>Ir al producto guardado</Link>
+                </DialogClose>
+              </Button>
+            )}
+          </section>
+
+          <details className="rounded-2xl border p-4">
+            <summary className="cursor-pointer text-sm font-medium">Configuración avanzada</summary>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <label className="space-y-2 text-sm">
+                <span>Unidad base para reglas avanzadas</span>
+                <select name="base_unit_id" className={selectClassName}>
+                  <option value="">La misma unidad de inventario</option>
+                  {activeUnits.map((unit) => (
+                    <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-2 text-sm">
+                <span>Unidad del precio base</span>
+                <select name="price_unit_id" className={selectClassName}>
+                  <option value="">La misma unidad de inventario</option>
+                  {activeUnits.map((unit) => (
+                    <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>
+                  ))}
+                </select>
+              </label>
             <div className="space-y-2">
               <Label htmlFor="create-sku">SKU</Label>
               <Input
@@ -143,94 +230,6 @@ export function NewProductDialog({
             </div>
 
             <div className="space-y-2">
-              <Label>Categoría</Label>
-              <select
-                name="category_id"
-                value={categoryId}
-                onChange={(event) => selectCategory(event.target.value)}
-                className={selectClassName}
-              >
-                <option value="">Sin categoría</option>
-                {activeCategories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Unidad base</Label>
-              <select
-                name="base_unit_id"
-                required
-                defaultValue=""
-                className={selectClassName}
-              >
-                <option value="" disabled>
-                  Seleccionar
-                </option>
-                {activeUnits.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {unit.name} ({unit.symbol})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Unidad de inventario</Label>
-              <select
-                name="inventory_unit_id"
-                required
-                defaultValue=""
-                className={selectClassName}
-              >
-                <option value="" disabled>
-                  Seleccionar
-                </option>
-                {activeUnits.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {unit.name} ({unit.symbol})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Unidad de precio</Label>
-              <select
-                name="price_unit_id"
-                required
-                defaultValue=""
-                className={selectClassName}
-              >
-                <option value="" disabled>
-                  Seleccionar
-                </option>
-                {activeUnits.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {unit.name} ({unit.symbol})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="create-stock-min">Stock mínimo</Label>
-              <Input
-                id="create-stock-min"
-                name="stock_min"
-                type="number"
-                min="0"
-                step="0.001"
-                defaultValue="0"
-                required
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-2">
               <Label>Clasificación de ingreso</Label>
               <select
                 name="requires_classification"
@@ -267,7 +266,8 @@ export function NewProductDialog({
                 <option value="false">Inactivo</option>
               </select>
             </div>
-          </div>
+            </div>
+          </details>
 
           <details className="rounded-2xl border bg-muted/20 p-4">
             <summary className="cursor-pointer text-sm font-medium">

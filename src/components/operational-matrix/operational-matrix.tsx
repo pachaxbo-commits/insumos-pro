@@ -1400,7 +1400,7 @@ export function OperationalMatrix({
     next();
   };
   return (
-    <div className="space-y-2">
+    <div className="w-full min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-white px-2 py-1.5 shadow-xs">
         <OperationalDateFilter
           currentDate={operationalDate}
@@ -1408,7 +1408,7 @@ export function OperationalMatrix({
           basePath="/matriz-operativa"
         />
         <div
-          className="flex shrink-0 rounded-md border bg-muted p-0.5"
+          className="flex max-w-full flex-wrap rounded-md border bg-muted p-0.5"
           role="tablist"
           aria-label="Etapa operativa"
         >
@@ -1449,33 +1449,6 @@ export function OperationalMatrix({
               mode={stage}
             />
           ) : null}
-          {!showForm && stage === "entrega" && pendingDeliveryOrders.length ? (
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:justify-end">
-              <label className="sr-only" htmlFor="delivery-order-select">Pedido para confirmar entrega</label>
-              <select
-                id="delivery-order-select"
-                className="h-9 min-w-0 max-w-full flex-1 rounded-md border bg-white px-2 text-xs sm:max-w-[25rem]"
-                value={selectedConfirmationOrder?.id ?? ""}
-                onChange={(event) => setSelectedConfirmationOrderId(event.target.value)}
-                aria-label="Seleccionar pedido para confirmar entrega"
-              >
-                {pendingDeliveryOrders.map((order) => (
-                  <option key={order.id} value={order.id}>{order.customerName} · {order.reference}</option>
-                ))}
-              </select>
-              {selectedConfirmationOrder ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-9 shrink-0 px-2.5 text-xs"
-                  disabled={Boolean(actionPending)}
-                  onClick={() => void actionForOrders([selectedConfirmationOrder], selectedConfirmationOrder.customerName + " · " + selectedConfirmationOrder.reference, selectedConfirmationOrder.id, "confirm")}
-                >
-                  Confirmar · {selectedConfirmationOrder.reference}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
           {remotePending ? (
             <Button
               size="sm"
@@ -1503,6 +1476,33 @@ export function OperationalMatrix({
             </>
           ) : null}
         </div>
+        {!showForm && stage === "entrega" && pendingDeliveryOrders.length ? (
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap lg:flex-1 lg:justify-end">
+            <label className="sr-only" htmlFor="delivery-order-select">Pedido para confirmar entrega</label>
+            <select
+              id="delivery-order-select"
+              className="h-12 w-full min-w-0 rounded-md border bg-white px-3 text-sm sm:max-w-[25rem] sm:flex-1"
+              value={selectedConfirmationOrder?.id ?? ""}
+              onChange={(event) => setSelectedConfirmationOrderId(event.target.value)}
+              aria-label="Seleccionar pedido para confirmar entrega"
+            >
+              {pendingDeliveryOrders.map((order) => (
+                <option key={order.id} value={order.id}>{order.customerName} · {order.reference}</option>
+              ))}
+            </select>
+            {selectedConfirmationOrder ? (
+              <Button
+                type="button"
+                size="lg"
+                className="min-h-12 w-full whitespace-normal px-4 py-2 text-sm font-semibold sm:w-auto"
+                disabled={Boolean(actionPending)}
+                onClick={() => void actionForOrders([selectedConfirmationOrder], selectedConfirmationOrder.customerName + " · " + selectedConfirmationOrder.reference, selectedConfirmationOrder.id, "confirm")}
+              >
+                {actionPending === selectedConfirmationOrder.id + ":confirm" ? "Confirmando…" : "Confirmar entrega"}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {showForm ? (
@@ -1544,9 +1544,9 @@ export function OperationalMatrix({
                             </Button>
                           ) : null}
                           {stage === "entrega" && order.deliveryStatus !== "confirmado" && actionableOrders([order], new Set([order.id]), "confirm").length ? (
-                            <Button type="button" size="sm" disabled={Boolean(actionPending)}
+                            <Button type="button" size="lg" className="min-h-12 w-full whitespace-normal px-4 py-2 text-sm font-semibold sm:w-auto" disabled={Boolean(actionPending)}
                               onClick={() => void actionForOrders([order], order.customerName + " · " + order.reference, order.id, "confirm")}>
-                              Confirmar entrega · {order.reference}
+                              {actionPending === order.id + ":confirm" ? "Confirmando…" : "Confirmar entrega"}
                             </Button>
                           ) : null}
                           {stage === "preparacion" || stage === "entrega" ? (
@@ -1763,12 +1763,12 @@ export function OperationalMatrix({
                                   ) : actionableOrders([order], new Set([order.id]), "confirm").length ? (
                                     <Button
                                       type="button"
-                                      size="xs"
-                                      className="h-6 px-2 text-[10px]"
+                                      size="lg"
+                                      className="min-h-12 whitespace-normal px-3 py-2 text-sm font-semibold"
                                       disabled={Boolean(actionPending)}
                                       onClick={() => void actionForOrders([order], group.customerName + " · " + order.reference, order.id, "confirm")}
                                     >
-                                      {actionPending === `${order.id}:confirm` ? "Confirmando…" : "Confirmar"}
+                                      {actionPending === `${order.id}:confirm` ? "Confirmando…" : "Confirmar entrega"}
                                     </Button>
                                   ) : <span className="text-[10px] text-muted-foreground">No listo</span>}
                                 </span>

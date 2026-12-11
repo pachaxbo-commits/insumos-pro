@@ -101,14 +101,12 @@ test("receipt summary counts sending and payment state without inventing ledger 
 test("delivery exposes preparation review separately from physical delivery and confirms beside its order", () => {
   assert.match(matrix, /✓ Revisado en Preparación/);
   assert.match(matrix, /Entrega física verificada/);
-  assert.match(matrix, /Confirmar entrega · \{order\.reference\}/);
-  assert.match(matrix, /id="delivery-order-select"[\s\S]*Confirmar · \{selectedConfirmationOrder\.reference\}/);
-  assert.match(matrix, /Origen por producto · \{selectedConfirmationOrder\.customerName\} · \{selectedConfirmationOrder\.reference\}/);
+  assert.match(matrix, /order\.id \+ ":confirm" \? "Confirmando…" : "Confirmar entrega"/);
+  assert.match(matrix, /id="delivery-order-select"[\s\S]*selectedConfirmationOrder\.id \+ ":confirm" \? "Confirmando…" : "Confirmar entrega"/);
   assert.match(matrix, /orderFormStatus\(order\)/);
-  assert.match(matrix, /Ajustar origen por producto/);
   assert.match(matrix, /checked=\{stage === "preparacion" \? line\.preparationCheck : line\.deliveryCheck\}/);
   assert.match(matrix, /else updateMissingDeliveryChecks\(\[line\], checked\)/);
-  assert.match(matrix, /!line\.deliverySourceConfirmed \|\| line\.deliveryVersion === 0/);
+  assert.match(matrix, /!hasDeliveryCheck\(line\) \|\| line\.deliveryVersion === 0/);
   assert.match(matrix, /✓ Pedido entregado/);
   assert.match(matrix, /touch-pan-x overflow-x-auto overflow-y-clip overscroll-x-contain/);
   assert.match(matrix, /sticky top-0 z-40/);

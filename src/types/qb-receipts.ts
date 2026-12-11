@@ -24,6 +24,7 @@ export type QbReceiptLine = {
   actualWeightKilograms: number | null;
   commercialQuantitySnapshot: number | null;
   commercialUnitLabelSnapshot: string | null;
+  commercialTariffUnitSnapshot?: string | null;
   baseUnitSymbol: string;
   visibleUnitLabel: string;
   inputMode: "quantity" | "amount_bs";

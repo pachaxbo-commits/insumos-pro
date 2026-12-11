@@ -15,6 +15,7 @@ import {
   PRODUCTS_PAGE_SIZE,
 } from "@/lib/products/data";
 import { getQbOperationalSettingsData } from "@/lib/operational-settings/data";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ProductFilters } from "@/types/products";
 
 type ProductosPageProps = {
@@ -78,7 +79,7 @@ async function ProductPageActions({ canManage }: { canManage: boolean }) {
       <Button asChild variant="outline" className="rounded-xl">
         <Link href="/parametrizacion">
           <SlidersHorizontal className="size-4" />
-          Reglas de unidades
+          Configuración avanzada
         </Link>
       </Button>
     </div>
@@ -108,8 +109,30 @@ async function ProductsCatalogContent({
     canManage ? getPendingProductImageCleanups() : Promise.resolve([]),
   ]);
 
+  const presentationIds = data.qbProductPresentations.map(({ id }) => id);
+  const supabase = canManagePrice && presentationIds.length ? await createSupabaseServerClient() : null;
+  const tariffBatches = supabase
+    ? await Promise.all(
+        Array.from({ length: Math.ceil(presentationIds.length / 100) }, (_, index) =>
+          supabase.from("qb_product_presentation_tariffs").select("presentation_id, amount")
+            .in("presentation_id", presentationIds.slice(index * 100, (index + 1) * 100)),
+        ),
+      )
+    : [];
+  const tariffError = tariffBatches.some((batch) => batch.error);
+  const presentationTariffs = tariffError ? null : Object.fromEntries(
+    tariffBatches.flatMap(({ data }) =>
+      (data ?? []).map((tariff) => [String(tariff.presentation_id), Number(tariff.amount)]),
+    ),
+  );
+
   return (
     <>
+      {tariffError && (
+        <Alert variant="destructive">
+          <AlertTitle>No se pudieron cargar las tarifas por presentación</AlertTitle>
+        </Alert>
+      )}
       {data.error ? (
         <Alert variant="destructive">
           <AlertTitle>No se pudieron cargar los productos</AlertTitle>
@@ -125,6 +148,10 @@ async function ProductsCatalogContent({
         filters={filters}
         qbUnits={data.qbUnits}
         qbProductUnitSettings={data.qbProductUnitSettings}
+        qbProductPresentations={data.qbProductPresentations}
+        qbProductAllowedUnits={data.qbProductAllowedUnits}
+        qbUnitDimensions={data.qbUnitDimensions}
+        presentationTariffs={presentationTariffs}
         qbParametrizationWarning={data.qbParametrizationWarning}
         canManage={canManage}
         canManagePrice={canManagePrice}

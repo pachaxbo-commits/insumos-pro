@@ -5,6 +5,7 @@ import Link from "next/link";
 import Decimal from "decimal.js";
 import {
   overrideQbReceiptFifoCostAction,
+  resolveQbReceiptPresentationTariffAction,
   setQbReceiptLinePricingAction,
 } from "@/lib/qb-receipts/actions";
 import {
@@ -58,6 +59,7 @@ function initialDraft(line: QbReceiptLine, editable: boolean): Draft {
 }
 
 function linePreview(line: QbReceiptLine, draft: Draft, issuedSnapshot = false) {
+  const commercialTariffUnit = line.commercialTariffUnitSnapshot;
   if (issuedSnapshot && line.costBaseUnitSnapshot !== null
     && line.costTotalPrecise !== null && line.saleTotalPrecise !== null
     && line.profitTotalPrecise !== null) {
@@ -68,7 +70,7 @@ function linePreview(line: QbReceiptLine, draft: Draft, issuedSnapshot = false) 
       factorTotalPct: new Decimal(line.distanceFactorPercent).plus(line.exigencyFactorPercent)
         .plus(line.weatherFactorPercent).plus(line.extraordinaryFactorPercent).toString(),
       costBaseUnit: line.costBaseUnitSnapshot,
-      unitSale: quantity.isZero() ? "0" : saleTotal.div(quantity).toString(),
+      unitSale: commercialTariffUnit ? String(line.finalUnitPrice ?? 0) : quantity.isZero() ? "0" : saleTotal.div(quantity).toString(),
       unitProfit: line.profitUnitPrecise ?? (quantity.isZero() ? "0" : profitTotal.div(quantity).toString()),
       costTotal: line.costTotalPrecise,
       saleTotal: line.saleTotalPrecise,
@@ -79,11 +81,45 @@ function linePreview(line: QbReceiptLine, draft: Draft, issuedSnapshot = false) 
   const costValue = draft.cost;
   if (costValue.trim() === "") return null;
   try {
-    return calculateReceiptLine({ quantity: line.deliveredBaseQuantity, costBaseUnit: costValue,
-      factors: { distance: draft.distance, exigency: draft.exigency,
-        weather: draft.weather, extraordinary: draft.extraordinary },
-      fixedSaleTotal: line.inputMode === "amount_bs" ? line.fixedLineAmount : null });
+    const factors = { distance: draft.distance, exigency: draft.exigency,
+      weather: draft.weather, extraordinary: draft.extraordinary };
+    let fixedSaleTotal = line.inputMode === "amount_bs" ? line.fixedLineAmount : null;
+    let commercialUnitSale: Decimal | null = null;
+    if (commercialTariffUnit) {
+      if (line.basePriceUsed === null || line.commercialQuantitySnapshot === null) return null;
+      commercialUnitSale = new Decimal(line.basePriceUsed).times(
+        Decimal.sum(...Object.values(factors)).div(100).plus(1),
+      ).toDecimalPlaces(4);
+      fixedSaleTotal = commercialUnitSale.times(line.commercialQuantitySnapshot).toNumber();
+    }
+    const preview = calculateReceiptLine({
+      quantity: line.deliveredBaseQuantity, costBaseUnit: costValue, factors, fixedSaleTotal,
+    });
+    return commercialUnitSale ? { ...preview, unitSale: commercialUnitSale.toString() } : preview;
   } catch { return null; }
+}
+
+function PendingPresentationTariff({ receiptId, line }: { receiptId: string; line: QbReceiptLine }) {
+  const [state, action, pending] = useActionState(resolveQbReceiptPresentationTariffAction, { success: false });
+  return (
+    <form action={action} className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+      <input type="hidden" name="receipt_id" value={receiptId} />
+      <input type="hidden" name="line_id" value={line.id} />
+      <p className="font-medium">{line.productName} · Falta la tarifa de {line.commercialTariffUnitSnapshot}</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="grid gap-1">Tarifa aprobada (Bs)
+          <input name="amount" type="number" min="0.0001" max="9999999999.9999" step="0.0001" required className="rounded border bg-white p-2" />
+        </label>
+        <label className="grid gap-1">Motivo
+          <input name="reason" required minLength={3} maxLength={500} className="rounded border bg-white p-2" />
+        </label>
+      </div>
+      <button disabled={pending} className="rounded border bg-white px-3 py-2 font-medium">
+        {pending ? "Guardando…" : "Aprobar para este pedido"}
+      </button>
+      {state.message && <p role="status">{state.message}</p>}
+    </form>
+  );
 }
 
 type ReceiptLineWorkspaceProps = {
@@ -170,6 +206,8 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
         </label>
       </div>
       {state.message && <p role="status" className="rounded border px-2 py-1 text-sm">{state.message}</p>}
+      {editable && lines.filter((line) => line.commercialTariffUnitSnapshot && line.basePriceUsed === null)
+        .map((line) => <PendingPresentationTariff key={line.id} receiptId={receipt.id} line={line} />)}
       <form action={action} className="space-y-3">
         <input type="hidden" name="receipt_id" value={receipt.id} />
         <input type="hidden" name="lines" value={payload} />
@@ -199,7 +237,7 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                         const preview = linePreview(line, draft, !editable);
                         const unitSale = preview?.unitSale ?? (!editable ? line.finalUnitPrice : null);
                         const previewUnitSale = unitSale == null ? null : Number(unitSale);
-                        const calculatedSalePerArroba = previewUnitSale !== null && line.arrobaFactor !== null
+                        const calculatedSalePerArroba = !line.commercialTariffUnitSnapshot && previewUnitSale !== null && line.arrobaFactor !== null
                           ? Number((previewUnitSale * line.arrobaFactor).toFixed(2))
                           : !editable ? line.salePricePerArroba : null;
                         const arrobaDisplay = resolveReceiptSaleReferencePerArroba(
@@ -296,7 +334,7 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                               </div>
                             ) : null}
                           </td>
-                          <td className="px-2 py-1.5 text-right font-semibold">{money(unitSale)} {unitSale !== null && line.inputMode !== "amount_bs" ? "Bs/" + line.baseUnitSymbol : null}</td>
+                          <td className="px-2 py-1.5 text-right font-semibold">{money(unitSale)} {unitSale !== null && line.inputMode !== "amount_bs" ? "Bs/" + (line.commercialTariffUnitSnapshot ?? line.baseUnitSymbol) : null}</td>
                           <td className="px-2 py-1.5 text-right font-mono text-slate-600">
                             {arrobaDisplay !== null ? money(arrobaDisplay) : line.arrobaReferenceIssue ?? "Indica el costo para calcular la venta"}
                             {line.currentSalePricePerArroba !== null && calculatedSalePerArroba !== null &&
