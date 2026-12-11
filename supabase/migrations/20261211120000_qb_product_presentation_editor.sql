@@ -85,22 +85,99 @@ grant execute on function public.save_qb_product_presentation(uuid,uuid,timestam
 
 -- Keep the normal product-save RPC separate from the authorized physical-unit
 -- correction workflow. Guard both editable unit fields under the product lock.
-do $migration$
+CREATE OR REPLACE FUNCTION public.save_qb_product_with_units(p_product_id uuid, p_create boolean, p_name text, p_sku text, p_category_id uuid, p_base_unit_id uuid, p_inventory_unit_id uuid, p_price_unit_id uuid, p_stock_min numeric, p_supplier_name text, p_image_url text, p_requires_classification boolean, p_is_sellable boolean, p_catalog_description text, p_catalog_sort_order integer, p_catalog_min_quantity numeric, p_catalog_quantity_step numeric, p_is_active boolean)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
 declare
-  v_definition text := pg_get_functiondef(
-    'public.save_qb_product_with_units(uuid,boolean,text,text,uuid,uuid,uuid,uuid,numeric,text,text,boolean,boolean,text,integer,numeric,numeric,boolean)'::regprocedure
-  );
-  v_old text := $old$
-    if v_existing_base_unit_id is not null and v_existing_base_unit_id <> v_base_unit.id then
-      select exists (
-        select 1 from public.inventory_movements m where m.product_id = p_product_id
-      ) into v_has_movements;
-      if v_has_movements then
-        raise exception 'No puedes cambiar la unidad base porque este producto ya tiene movimientos de inventario.';
-      end if;
+  v_user_id uuid := auth.uid();
+  v_role text;
+  v_base_unit public.qb_units%rowtype;
+  v_inventory_unit public.qb_units%rowtype;
+  v_price_unit public.qb_units%rowtype;
+  v_legacy_unit_id uuid;
+  v_existing_product public.products%rowtype;
+  v_existing_base_unit_id uuid;
+  v_has_movements boolean := false;
+begin
+  select profile.role
+  into v_role
+  from public.profiles profile
+  where profile.id = v_user_id
+    and profile.is_active = true;
+
+  if v_user_id is null or v_role is null or not coalesce(v_role in ('admin', 'administrador'), false) then
+    raise exception 'Solo un administrador puede configurar productos.';
+  end if;
+
+  select * into v_base_unit
+  from public.qb_units unit
+  where unit.id = p_base_unit_id and unit.is_active = true;
+  select * into v_inventory_unit
+  from public.qb_units unit
+  where unit.id = p_inventory_unit_id and unit.is_active = true;
+  select * into v_price_unit
+  from public.qb_units unit
+  where unit.id = p_price_unit_id and unit.is_active = true;
+
+  if v_base_unit.id is null or v_inventory_unit.id is null or v_price_unit.id is null then
+    raise exception 'Selecciona unidades operativas activas.';
+  end if;
+
+  if upper(replace(trim(v_base_unit.symbol), '.', '')) in ('BS', 'BOB')
+    or upper(replace(trim(v_inventory_unit.symbol), '.', '')) in ('BS', 'BOB')
+    or upper(replace(trim(v_price_unit.symbol), '.', '')) in ('BS', 'BOB') then
+    raise exception 'QB_CURRENCY_IS_NOT_QUANTITY_UNIT: BS representa dinero, no una unidad física.';
+  end if;
+
+  if v_base_unit.id <> v_inventory_unit.id
+    and v_base_unit.dimension_id <> v_inventory_unit.dimension_id then
+    raise exception 'La unidad base y la unidad física de inventario deben coincidir en dimensión.';
+  end if;
+
+  -- Price unit can differ from inventory unit when both are weight units, same dimension,
+  -- or when weight-based pricing is used on a weight-controlled product.
+  if v_base_unit.dimension_id <> v_price_unit.dimension_id
+    and private.qb_weight_unit_kg_factor(v_price_unit.code, v_price_unit.name, v_price_unit.symbol) is null then
+    raise exception 'Las unidades base, de inventario y de precio deben pertenecer a una dimensión física compatible.';
+  end if;
+
+  if p_create then
+    select legacy.id into v_legacy_unit_id
+    from public.units_of_measure legacy
+    where lower(legacy.abbreviation) in (lower(v_base_unit.symbol), lower(v_base_unit.code))
+    order by legacy.is_active desc, legacy.id
+    limit 1;
+
+    insert into public.products (
+      id, name, sku, category_id, unit_id, stock_current, stock_min,
+      purchase_price, sale_price, supplier_name, image_url,
+      requires_classification, is_sellable, catalog_description,
+      catalog_sort_order, catalog_min_quantity, catalog_quantity_step, is_active
+    ) values (
+      p_product_id, trim(p_name), nullif(trim(coalesce(p_sku, '')), ''), p_category_id,
+      v_legacy_unit_id, 0, p_stock_min, 0, 0,
+      nullif(trim(coalesce(p_supplier_name, '')), ''), p_image_url,
+      p_requires_classification, p_is_sellable,
+      nullif(trim(coalesce(p_catalog_description, '')), ''),
+      p_catalog_sort_order, p_catalog_min_quantity, p_catalog_quantity_step, p_is_active
+    );
+  else
+    select * into v_existing_product
+    from public.products product
+    where product.id = p_product_id
+    for update;
+    if v_existing_product.id is null then
+      raise exception 'Producto no encontrado.';
     end if;
-$old$;
-  v_new text := $new$
+
+    select coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id)
+    into v_existing_base_unit_id
+    from public.qb_product_unit_settings s
+    where s.product_id = p_product_id;
+
     if v_existing_base_unit_id is distinct from v_inventory_unit.id
       or exists (select 1 from public.qb_product_unit_settings s
         where s.product_id = p_product_id and s.base_unit_id is distinct from v_base_unit.id) then
@@ -111,14 +188,62 @@ $old$;
         raise exception 'El producto tiene saldo o movimientos. Usa la corrección autorizada de unidad física.';
       end if;
     end if;
-$new$;
-begin
-  if strpos(v_definition, v_new) > 0 then return; end if;
-  if strpos(v_definition, v_old) = 0 then
-    raise exception 'No se encontró la validación de unidad del RPC de Productos.';
+
+    update public.products
+    set name = trim(p_name),
+        sku = nullif(trim(coalesce(p_sku, '')), ''),
+        category_id = p_category_id,
+        stock_min = p_stock_min,
+        supplier_name = nullif(trim(coalesce(p_supplier_name, '')), ''),
+        image_url = p_image_url,
+        requires_classification = p_requires_classification,
+        is_sellable = p_is_sellable,
+        catalog_description = nullif(trim(coalesce(p_catalog_description, '')), ''),
+        catalog_sort_order = p_catalog_sort_order,
+        catalog_min_quantity = p_catalog_min_quantity,
+        catalog_quantity_step = p_catalog_quantity_step,
+        is_active = p_is_active
+    where id = p_product_id;
   end if;
-  execute replace(v_definition, v_old, v_new);
+
+  insert into public.qb_product_unit_settings (
+    product_id, base_unit_id, inventory_unit_id, base_inventory_unit_id,
+    base_price_unit_id, is_classifiable, classification_mode, is_qb_active,
+    created_by, updated_by
+  ) values (
+    p_product_id, v_base_unit.id, v_inventory_unit.id, v_inventory_unit.id,
+    v_price_unit.id, p_requires_classification,
+    case when p_requires_classification then 'percentage' else 'none' end,
+    true, v_user_id, v_user_id
+  )
+  on conflict (product_id) do update
+  set base_unit_id = excluded.base_unit_id,
+      inventory_unit_id = excluded.inventory_unit_id,
+      base_inventory_unit_id = excluded.base_inventory_unit_id,
+      base_price_unit_id = excluded.base_price_unit_id,
+      is_classifiable = excluded.is_classifiable,
+      classification_mode = excluded.classification_mode,
+      is_qb_active = true,
+      updated_by = v_user_id;
+
+  insert into public.audit_logs (user_id, action, entity_type, entity_id, metadata)
+  values (
+    v_user_id,
+    case when p_create then 'create_product' else 'update_product' end,
+    'product',
+    p_product_id,
+    jsonb_build_object(
+      'name', trim(p_name),
+      'sku', nullif(trim(coalesce(p_sku, '')), ''),
+      'is_sellable', p_is_sellable,
+      'base_unit_id', v_base_unit.id,
+      'inventory_unit_id', v_inventory_unit.id,
+      'price_unit_id', v_price_unit.id
+    )
+  );
+
+  return p_product_id;
 end;
-$migration$;
+$function$;
 
 commit;

@@ -13,6 +13,7 @@ const warehousePurchaseActions = read("../src/lib/warehouse-purchases/actions.ts
 const creator = read("../src/components/qb-orders/internal-order-creator.tsx");
 const provisionPage = read("../src/app/(private)/matriz-operativa/mercado/page.tsx");
 const deliveryActions = read("../src/lib/operational-matrix/actions.ts");
+const deliveryFinalization = read("../supabase/migrations/20261129100000_qb_audited_delivery_reversal.sql");
 const matrix = read("../src/components/operational-matrix/operational-matrix.tsx");
 const receipts = read("../src/components/qb-receipts/qb-receipts-management.tsx");
 const kardexData = read("../src/lib/inventory/kardex-data.ts");
@@ -60,20 +61,20 @@ test("provision link opens the date-specific sheet and route reports data failur
   assert.match(provisionPage, /No hay pedidos solicitados para esta fecha/);
 });
 
-test("delivery denial reports product and available quantity while server stock guard remains", () => {
-  assert.match(deliveryActions, /QB_STOCK_INSUFFICIENT/);
-  assert.match(deliveryActions, /prepared_base_quantity_snapshot/);
-  assert.match(deliveryActions, /stock_current/);
-  assert.match(deliveryActions, /Stock insuficiente para/);
-  assert.match(read("../supabase/migrations/20261007140000_qb_nonnegative_warehouse_delivery.sql"), /if v_stock_before < v_line\.prepared_base_quantity_snapshot/);
+test("delivery uses available warehouse stock without going negative and saves the remainder as pending", () => {
+  assert.match(deliveryActions, /"confirm_qb_matrix_delivery"[\s\S]*p_expected_updated_at[\s\S]*p_idempotency_key/);
+  assert.match(deliveryFinalization, /v_warehouse:=least\(greatest\(v_before,0\),round\(v_line\.delivered_base_quantity,3\)\)/);
+  assert.match(deliveryFinalization, /v_pending:=round\(v_line\.delivered_base_quantity,3\)-v_warehouse/);
+  assert.match(deliveryFinalization, /if v_warehouse>0 then\s*v_after:=v_before-v_warehouse/);
+  assert.match(deliveryFinalization, /values\(v_line\.product_id,'salida',v_warehouse,v_before,v_after,'Entrega QB'/);
 });
 
-test("origin choices explain their inventory effect and same-day rule", () => {
-  assert.match(matrix, /Ajustar origen por producto/);
-  assert.match(matrix, /se descuenta solo lo asignado a almacén/);
-  assert.match(matrix, /ingreso pendiente se concilia durante la jornada/);
-  assert.match(matrix, /compra externa no descuenta stock/);
-  assert.match(matrix, /Guardar origen de \{line\.productName\}/);
+test("delivery records automatic origin and retains same-day reconciliation", () => {
+  assert.match(matrix, /Math\.max\(line\.deliveredQuantity - line\.preparedQuantity, 0\)/);
+  assert.match(deliveryFinalization, /warehouse_used_base_quantity=v_warehouse,\s*pending_incoming_base_quantity=v_pending/);
+  assert.match(deliveryFinalization, /insert into public\.qb_same_day_reconciliation_requests/);
+  assert.match(deliveryFinalization, /request\.operational_date\s*<=\s*p_operational_date/);
+  assert.match(deliveryFinalization, /\(receipt\.confirmed_at at time zone 'America\/La_Paz'\)::date = p_operational_date/);
   assert.doesNotMatch(matrix, /<option value="warehouse">/);
 });
 
@@ -113,12 +114,13 @@ test("delivery exposes preparation review separately from physical delivery and 
   assert.match(matrix, /sticky left-0 z-30/);
 });
 
-test("provision cost input makes its physical base unit explicit", () => {
+test("provision shows physical units and keeps cost entry off the operational sheet", () => {
   const market = read("../src/app/(private)/matriz-operativa/mercado/market-sheet-table.tsx");
-  assert.match(market, /COSTO DE PROVISIÓN POR UNIDAD FÍSICA/);
-  assert.match(market, /se guarda por \{row\.unit\}/);
-  assert.match(market, /Unidad de referencia del costo/);
-  assert.match(market, /Costo de provisión en bolivianos por/);
+  assert.match(market, /Comercial \/ Inv\./);
+  assert.match(market, /Inv: \{row\.inventoryUnitSymbol\}/);
+  assert.match(market, /formatPhysicalSummaryValue\(row\.requestedTotal, row\.inventoryUnitSymbol/);
+  assert.match(market, /formatQuantity\(row\.toProvision\)\} \$?\{row\.inventoryUnitSymbol\}/);
+  assert.doesNotMatch(market, /provisionCostUnit|<input|COSTO DE PROVISIÓN/i);
   const perKg = costPerBaseUnitFromReference(760, 11.25, 1);
   assert.equal(perKg, 67.55555556);
   assert.ok(Math.abs(costPerReferenceUnitFromBase(perKg, 11.25, 1) - 760) < 0.000001);
