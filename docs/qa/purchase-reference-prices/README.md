@@ -26,7 +26,7 @@ No se atribuye un error concreto a datos de Mica sin consultarlos. Estos defecto
 - Cálculo decimal con `decimal.js`: total comercial a 4 decimales, referencia a 8, visualización monetaria a 2. Los costos de compra con más de 4 decimales se rechazan en acciones para evitar una referencia que difiera del costo almacenado `numeric(18,4)`.
 - Nueva migración idempotente `20261215120000_qb_purchase_reference_commercial_equivalence.sql`: sustituye únicamente el denominador de referencia en creación, edición y rectificación por la equivalencia comercial configurada. Conserva las demás instrucciones, permisos, auditoría, stock y FIFO. Aborta si no encuentra exactamente los cuerpos esperados. No toca datos históricos.
 - La acción normaliza el factor físico a 9 decimales para coincidir con el RPC; la referencia usa el factor comercial original. Para validar creación en la nueva versión se requiere aplicar la migración en QA primero.
-- No se aplicaron migraciones ni se escribieron datos remotos. No hay cambios de venta, factores de recibos, rutas o RLS.
+- No se aplicaron migraciones en Supabase local, staging ni Production y no se modificaron datos reales. La migración solo se ejecutó en el fixture aislado de CI. No hay cambios de venta, factores de recibos, rutas o RLS.
 - Se deshabilitó el despliegue automático de esta rama en `vercel.json`.
 
 ## Casos que requieren configuración o intervención
@@ -71,7 +71,7 @@ Capturas (solo fixtures sintéticos):
 
 ## Verificación PostgreSQL en CI
 
-Se añadió `purchase-reference-migration.yml` para ejecutar la migración real dos veces en PostgreSQL 17 aislado y verificar cálculos, idempotencia, cuerpo restante y ACLs. Usa funciones reducidas como fixture: es una prueba de la transformación SQL, no una prueba integral de los RPC con el esquema de Supabase. Resultado: pendiente de CI al preparar este commit.
+Se añadió `purchase-reference-migration.yml` para ejecutar la migración real dos veces en PostgreSQL 17 aislado y verificar cálculos, idempotencia, cuerpo restante y ACLs. Usa funciones reducidas como fixture: es una prueba de la transformación SQL, no una prueba integral de los RPC con el esquema de Supabase. Resultado: aprobado en [GitHub Actions, ejecución 49647769362](https://github.com/pachaxbo-commits/insumos-pro/actions/runs/49647769362), sobre el commit de implementación `adb9ba4`. Se aplicó la migración dos veces únicamente en ese fixture aislado.
 
 ## Validación pendiente y motivo
 
