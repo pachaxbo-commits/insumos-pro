@@ -1,5 +1,7 @@
 "use server";
 
+import { hasPurchaseCostPrecision, purchaseTotal, referenceCostForUnit, roundPurchaseFactor } from "@/lib/warehouse-purchases/model";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -270,6 +272,9 @@ export async function createQbMerchandiseReceiptAction(
   }
 
   const input = parsed.data;
+  if (input.warehouse_purchase && input.unit_cost !== null && !hasPurchaseCostPrecision(input.unit_cost)) {
+    return { success: false, message: "El costo de compra admite hasta 4 decimales." };
+  }
   if (access.role === "supervisor" && !input.warehouse_purchase) {
     return { success: false, message: "Supervisor solo puede registrar ingresos desde la Hoja de Compras para Almacén." };
   }
@@ -430,16 +435,16 @@ export async function createQbMerchandiseReceiptAction(
       .eq("id", input.reference_unit_id)
       .maybeSingle<QbUnitRow>();
     if (referenceError) return { success: false, message: referenceError.message };
-    const label = `${referenceUnitData?.name ?? ""} ${referenceUnitData?.symbol ?? ""}`.toLowerCase();
-    if (!referenceUnitData?.is_active || !/arroba|cuartilla|libra/.test(label)) {
-      return { success: false, message: "Elige ARROBA, CUARTILLA o LIBRA como unidad de referencia." };
+    if (!referenceUnitData?.is_active || referenceUnitData.dimension_id !== baseUnit.dimension_id ||
+      Number(referenceUnitData.conversion_factor_to_base) <= 0 || dimensionCode === "legacy_dump") {
+      return { success: false, message: "Elige una unidad física activa compatible con el producto." };
     }
     referenceUnit = referenceUnitData;
   }
   let sourceKind: "universal_unit" | "product_presentation" | "commercial_unmeasured";
   let sourceLabel: string;
   let sourceUnitId: string | null = null;
-  let sourceUnitForReference: QbUnitRow | null = null;
+  let referenceSourceFactor: number | null = null;
   let presentationId: string | null = null;
   let conversionFactorToBase: number;
   let snapshotPayload: Record<string, unknown>;
@@ -456,7 +461,7 @@ export async function createQbMerchandiseReceiptAction(
   } else if (input.purchase_unit_id && selectedPurchaseUnit) {
     sourceKind = "universal_unit";
     sourceUnitId = selectedPurchaseUnit.id;
-    sourceUnitForReference = selectedPurchaseUnit;
+    referenceSourceFactor = Number(selectedPurchaseUnit.conversion_factor_to_base);
     sourceLabel = `${selectedPurchaseUnit.name} (${selectedPurchaseUnit.symbol})`;
     conversionFactorToBase =
       Number(selectedPurchaseUnit.conversion_factor_to_base) / Number(baseUnit.conversion_factor_to_base);
@@ -494,7 +499,7 @@ export async function createQbMerchandiseReceiptAction(
 
     sourceKind = "universal_unit";
     sourceUnitId = sourceUnit.id;
-    sourceUnitForReference = sourceUnit;
+    referenceSourceFactor = Number(sourceUnit.conversion_factor_to_base);
     sourceLabel = `${sourceUnit.name} (${sourceUnit.symbol})`;
     conversionFactorToBase =
       Number(sourceUnit.conversion_factor_to_base) / Number(baseUnit.conversion_factor_to_base);
@@ -549,6 +554,7 @@ export async function createQbMerchandiseReceiptAction(
       return { success: false, message: "La presentación no tiene una equivalencia segura con la unidad base del producto." };
     }
 
+    referenceSourceFactor = Number(presentation.conversion_factor_to_base) * Number(presentationBaseUnit.conversion_factor_to_base);
     sourceKind = "product_presentation";
     presentationId = presentation.id;
     sourceLabel = `${presentation.name} (${presentation.symbol})`;
@@ -566,22 +572,22 @@ export async function createQbMerchandiseReceiptAction(
     return { success: false, message: "La unidad permitida no tiene unidad ni presentacion." };
   }
 
+  conversionFactorToBase = roundPurchaseFactor(conversionFactorToBase);
   const baseQuantity = roundQuantity(input.source_quantity * conversionFactorToBase);
-  const totalCost = roundMoney((input.unit_cost ?? 0) * input.source_quantity);
+  const totalCost = input.warehouse_purchase
+    ? purchaseTotal(input.source_quantity, input.unit_cost ?? 0)
+    : roundMoney((input.unit_cost ?? 0) * input.source_quantity);
   let referencePriceToSave = input.reference_price;
   let referenceOriginToSave = input.reference_price === null ? null : "manual";
   if (input.reference_price_origin === "calculated") {
-    const source = sourceUnitForReference as QbUnitRow | null;
     const target = referenceUnit as QbUnitRow | null;
-    if (!source || !target || source.dimension_id !== target.dimension_id ||
-      (dimensionCode === "legacy_dump" && source.id !== target.id) ||
-      source.conversion_factor_to_base <= 0 || target.conversion_factor_to_base <= 0 ||
-      /carga|chipa|amarro|bandeja/i.test(`${source.name} ${source.symbol}`) ||
-      input.unit_cost === null) {
+    if (!target || sourceKind === "commercial_unmeasured" || conversionFactorToBase <= 0 ||
+      dimensionCode === "legacy_dump" || input.unit_cost === null || referenceSourceFactor === null) {
       return { success: false, message: "No existe equivalencia segura para calcular esta referencia." };
     }
-    referencePriceToSave = Math.round(input.unit_cost *
-      target.conversion_factor_to_base / source.conversion_factor_to_base * 100_000_000) / 100_000_000;
+    referencePriceToSave = referenceCostForUnit(input.unit_cost,
+      { dimensionId: baseUnit.dimension_id, factorToBase: referenceSourceFactor },
+      { dimensionId: target.dimension_id, factorToBase: Number(target.conversion_factor_to_base) });
     referenceOriginToSave = "calculated";
   }
 

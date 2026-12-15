@@ -24,7 +24,7 @@ test("purchase by commercial CARGA keeps commercial total independent from measu
   assert.equal(purchaseTotal(5, 600), 3000);
   const measuredPhysicalKg = 75;
   assert.equal(measuredPhysicalKg, 75);
-  assert.equal(autoReferencePriceFromPurchaseUnit(600, { label: "CARGA", dimensionId: "weight", factorToBase: 1 }, { dimensionId: "weight", factorToBase: 1 }), null);
+  assert.equal(autoReferencePriceFromPurchaseUnit(600, { label: "CARGA", dimensionId: "commercial", factorToBase: 1 }, { dimensionId: "weight", factorToBase: 1 }), null);
   assert.match(purchaseSheet, /Presentación comercial sin equivalencia/);
   assert.match(purchaseSheet, /CARGA, SACO o CAJA/);
   assert.match(purchaseSheet, /Guardar borrador/);

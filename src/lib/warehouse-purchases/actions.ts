@@ -1,5 +1,7 @@
 "use server";
 
+import { hasPurchaseCostPrecision } from "@/lib/warehouse-purchases/model";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -53,7 +55,7 @@ const schema = z.object({
   id: z.uuid(),
   expected_updated_at: z.iso.datetime({ offset: true }),
   source_quantity: z.coerce.number().finite().positive().max(999999999),
-  unit_cost: z.coerce.number().finite().min(0).max(999999999),
+  unit_cost: z.coerce.number().finite().min(0).max(999999999).refine(hasPurchaseCostPrecision, "El costo admite hasta 4 decimales."),
   allowed_unit_id: z.preprocess((value) => value === "" || value == null || value === "commercial:unmeasured" ? null : value, z.uuid().nullable()),
   commercial_label: z.preprocess((value) => typeof value === "string" ? value : "", z.string().trim().max(120)),
   reference_unit_id: z.preprocess((value) => value === "" || value == null ? null : value, z.uuid().nullable()),
@@ -72,7 +74,7 @@ export async function updateWarehousePurchaseAction(formData: FormData) {
     return { success: false, message: "No tienes permiso para editar compras." };
   }
   const parsed = schema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { success: false, message: "Revisa el precio y la unidad de referencia." };
+  if (!parsed.success) return { success: false, message: "Revisa el costo de compra (máximo 4 decimales) y la unidad de referencia." };
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { success: false, message: "Supabase no disponible." };
   if (parsed.data.reference_price !== null && parsed.data.reference_unit_id === null) {
@@ -113,7 +115,7 @@ const rectificationSchema = z.object({
   expected_updated_at: z.iso.datetime({ offset: true }),
   product_id: z.uuid(),
   source_quantity: z.coerce.number().finite().positive().max(999999999),
-  unit_cost: z.coerce.number().finite().min(0).max(999999999),
+  unit_cost: z.coerce.number().finite().min(0).max(999999999).refine(hasPurchaseCostPrecision, "El costo admite hasta 4 decimales."),
   allowed_unit_id: z.preprocess((value) => value === "" || value == null ? null : value, z.uuid().nullable()),
   commercial_label: z.preprocess((value) => typeof value === "string" ? value : "", z.string().trim().max(120)),
   reference_unit_id: z.preprocess((value) => value === "" || value == null ? null : value, z.uuid().nullable()),

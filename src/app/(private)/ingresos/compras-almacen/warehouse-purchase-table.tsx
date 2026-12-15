@@ -7,7 +7,7 @@ import Link from "next/link";
 import { createQbMerchandiseReceiptAction } from "@/lib/qb-ingresos/actions";
 import { annulWarehousePurchaseDraftAction, confirmWarehousePurchaseAction, rectifyConfirmedWarehousePurchaseAction, updateWarehousePurchaseAction } from "@/lib/warehouse-purchases/actions";
 import type { WarehouseOperatingExpense, WarehousePurchase } from "@/lib/warehouse-purchases/data";
-import { autoReferencePriceFromPurchaseUnit, purchaseTotal } from "@/lib/warehouse-purchases/model";
+import { calculatedPurchaseReference, measuredPurchaseReference, purchaseReferenceSource, purchaseTotal } from "@/lib/warehouse-purchases/model";
 import { getUnmeasuredWarehousePurchaseOptions, getWarehousePurchaseUnits } from "@/lib/warehouse-purchases/allowed-units";
 
 import { WarehouseExpenseSection } from "./warehouse-expense-section";
@@ -38,7 +38,7 @@ export function WarehousePurchaseTable({ date, rows, expenses, products, units, 
 
   const unitById = useMemo(() => new Map(units.map((unit) => [unit.id, unit])), [units]);
   const presentationById = useMemo(() => new Map(presentations.map((item) => [item.id, item])), [presentations]);
-  const referenceUnits = units.filter((unit) => unit.isActive && /arroba|cuartilla|libra/i.test(`${unit.name} ${unit.symbol}`));
+  const referenceUnits = units.filter((unit) => unit.isActive && unit.dimensionCode !== "legacy_dump" && unit.factorToBase > 0 && !["BS", "BOB"].includes(unit.symbol.toUpperCase()));
   const normalizedSearch = search.trim().toLocaleLowerCase("es");
   const filteredProducts = normalizedSearch ? products.filter((product) => product.name.toLocaleLowerCase("es").includes(normalizedSearch)) : [];
   const sheetTotal = rows.reduce((sum, row) => sum + (row.total ?? 0), 0);
@@ -82,13 +82,8 @@ export function WarehousePurchaseTable({ date, rows, expenses, products, units, 
 
   function referenceFor(draft: Draft) {
     const option = purchaseOptionsFor(draft.productId).find((item) => item.id === draft.purchaseOptionId);
-    const source = option?.unitId ? unitById.get(option.unitId) : null;
-    const target = unitById.get(draft.referenceUnitId);
-    return source && target && draft.unitPrice !== ""
-      ? source.dimensionCode === "legacy_dump" && source.id !== target.id ? null : autoReferencePriceFromPurchaseUnit(Number(draft.unitPrice),
-        { dimensionId: source.dimensionId, factorToBase: source.factorToBase, label: `${source.name} ${source.symbol}` },
-        { dimensionId: target.dimensionId, factorToBase: target.factorToBase })
-      : null;
+    return calculatedPurchaseReference(draft.unitPrice,
+      purchaseReferenceSource(draft.productId, option, units, presentations), unitById.get(draft.referenceUnitId));
   }
 
   function saveDraft(draft: Draft) {
@@ -172,7 +167,7 @@ export function WarehousePurchaseTable({ date, rows, expenses, products, units, 
         <table className="w-full min-w-[1120px] border-collapse text-sm">
           <thead className="bg-slate-100 text-left text-xs uppercase"><tr>
             <th className="w-10 border-r p-2">N°</th><th className="min-w-56 border-r p-2">Descripción</th><th className="min-w-40 border-r p-2">Ud compra</th>
-            <th className="w-24 border-r p-2 text-right">Cant.</th><th className="w-24 border-r p-2 text-right">Costo base</th>{showExpenses ? <th className="w-24 border-r p-2 text-right">Total Bs</th> : null}
+            <th className="w-24 border-r p-2 text-right">Cant.</th><th className="w-24 border-r p-2 text-right">PU compra Bs</th>{showExpenses ? <th className="w-24 border-r p-2 text-right">Total Bs</th> : null}
             <th className="min-w-52 border-r p-2">PU referencial</th><th className="min-w-52 border-r p-2">Observaciones</th><th className="min-w-48 border-r p-2">Cargar stock</th><th className="w-48 p-2 print:hidden">Estado / acción</th>
           </tr></thead>
           <tbody>
@@ -198,7 +193,7 @@ export function WarehousePurchaseTable({ date, rows, expenses, products, units, 
                 <td className="border-r p-2"><input aria-label={`Cantidad fila ${index + 1}`} type="number" min="0.000001" step="any" value={draft.quantity} onChange={(event) => updateDraft(draft.id, { quantity: event.target.value })} className="w-full rounded-md border px-2 py-2 text-right" /></td>
                 <td className="border-r p-2"><input aria-label={`Precio unitario fila ${index + 1}`} type="number" min="0" step="any" value={draft.unitPrice} onChange={(event) => updateDraft(draft.id, { unitPrice: event.target.value })} className="w-full rounded-md border px-2 py-2 text-right" /></td>
                 {showExpenses ? <td className="border-r p-2 text-right font-medium">{money(Number.isFinite(total) ? total : 0)}</td> : null}
-                <td className="border-r p-2"><div className="flex gap-1"><select aria-label={`Unidad de referencia fila ${index + 1}`} value={draft.referenceUnitId} onChange={(event) => updateDraft(draft.id, { referenceUnitId: event.target.value })} className="min-w-0 flex-1 rounded-md border px-1 py-2"><option value="">Sin definir</option>{referenceUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select><input aria-label={`Precio referencial fila ${index + 1}`} type="number" min="0" step="any" value={referencePrice} onChange={(event) => updateDraft(draft.id, { referencePrice: event.target.value, referenceMode: "manual" })} className="w-20 rounded-md border px-1 py-2 text-right" /></div><span className="text-[11px] text-slate-500">{draft.referenceMode === "auto" && auto !== null ? "Calculado; editable" : "Manual o sin equivalencia segura"}</span>{auto !== null && draft.referenceMode === "manual" ? <button type="button" onClick={() => updateDraft(draft.id, { referenceMode: "auto" })} className="ml-1 text-[11px] text-emerald-800 underline">Usar cálculo</button> : null}</td>
+                <td className="border-r p-2"><div className="flex gap-1"><select aria-label={`Unidad de referencia fila ${index + 1}`} value={draft.referenceUnitId} onChange={(event) => updateDraft(draft.id, { referenceUnitId: event.target.value })} className="min-w-0 flex-1 rounded-md border px-1 py-2"><option value="">Sin definir</option>{referenceUnits.filter((unit) => unit.dimensionId === product?.baseDimensionId).map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select><input aria-label={`Precio referencial fila ${index + 1}`} type="number" min="0" step="any" value={referencePrice} onChange={(event) => updateDraft(draft.id, { referencePrice: event.target.value, referenceMode: "manual" })} className="w-20 rounded-md border px-1 py-2 text-right" /></div><span className="text-[11px] text-slate-500">{referencePrice !== "" ? `Bs ${money(Number(referencePrice))} / ${unitById.get(draft.referenceUnitId)?.symbol ?? ""} · ` : ""}{draft.referenceMode === "auto" && auto !== null ? "Calculado automáticamente" : draft.referenceMode === "manual" ? "Ingresado manualmente" : "Falta equivalencia física fija de la presentación o unidad compatible"}</span>{auto !== null && draft.referenceMode === "manual" ? <button type="button" onClick={() => updateDraft(draft.id, { referenceMode: "auto" })} className="ml-1 text-[11px] text-emerald-800 underline">Usar cálculo</button> : null}</td>
                 <td className="border-r p-2"><input aria-label={`Observaciones fila ${index + 1}`} maxLength={2000} value={draft.notes} onChange={(event) => updateDraft(draft.id, { notes: event.target.value })} className="w-full rounded-md border px-2 py-2" /></td>
                 <td className="border-r p-2 text-xs text-slate-500">La compra se guarda primero como borrador. Luego registra aquí la cantidad física efectiva.</td>
                 <td className="p-2"><button type="button" disabled={!valid || pending} onClick={() => saveDraft(draft)} className="rounded-md bg-emerald-800 px-2 py-1.5 text-xs text-white disabled:opacity-50">Guardar borrador</button><button type="button" onClick={() => setDrafts((current) => current.filter((item) => item.id !== draft.id))} className="ml-1 text-xs text-slate-600 underline">Quitar</button></td>
@@ -318,7 +313,7 @@ function FragmentRow({ row, index, productColor, products, units, allowedUnits, 
     unitCost: row.unitPrice === null ? "" : String(row.unitPrice),
     referenceUnitId: row.referenceUnitId ?? "",
     referencePrice: row.referencePrice === null ? "" : String(row.referencePrice),
-    referenceOrigin: row.referencePriceOrigin ?? "",
+    referenceOrigin: row.referencePriceOrigin ?? (row.referencePrice === null ? "calculated" : "manual"),
     notes: row.notes,
     effectiveQuantity: row.actualBaseQuantityRecorded && baseUnit
       ? String(row.baseQuantity * baseUnit.factorToBase / baseUnit.factorToBase)
@@ -329,7 +324,7 @@ function FragmentRow({ row, index, productColor, products, units, allowedUnits, 
   const [rectificationOpen, setRectificationOpen] = useState(false);
   const savedAt = row.updatedAt;
   const changed = JSON.stringify(edit) !== JSON.stringify(initialEdit);
-  const total = purchaseTotal(Number(edit.quantity || 0), Number(edit.unitCost || 0));
+  const total = Number(edit.quantity) > 0 && Number(edit.unitCost) >= 0 ? purchaseTotal(Number(edit.quantity), Number(edit.unitCost)) : 0;
   const isDraft = row.status === "borrador";
 
   function changeEffectiveUnit(unitId: string) {
@@ -340,6 +335,14 @@ function FragmentRow({ row, index, productColor, products, units, allowedUnits, 
       effectiveQuantity: current.effectiveQuantity && nextUnit ? String(quantityInBase / nextUnit.factorToBase) : current.effectiveQuantity }));
   }
 
+  const sourceOption = allowedUnits.find((item) => item.id === edit.allowedUnitId && item.productId === row.productId);
+  const autoReference = edit.allowedUnitId === UNMEASURED_COMMERCIAL
+    ? measuredPurchaseReference(edit.unitCost, edit.quantity, edit.effectiveQuantity, units.find((unit) => unit.id === edit.effectiveUnitId), units.find((unit) => unit.id === edit.referenceUnitId))
+    : calculatedPurchaseReference(edit.unitCost,
+    purchaseReferenceSource(row.productId, sourceOption, units, presentations), units.find((unit) => unit.id === edit.referenceUnitId));
+  const automatic = edit.referenceOrigin === "calculated";
+  const displayedReference = automatic ? autoReference?.toString() ?? "" : edit.referencePrice;
+  const referenceChanged = isDraft && automatic && autoReference !== null && autoReference !== row.referencePrice;
   const rowCells = <>
     <td className="border-r p-2">{index + 1}</td>
     <td style={productColor ? { borderLeft: `4px solid ${productColor}`, backgroundColor: `color-mix(in srgb, ${productColor} 16%, white)` } : undefined} className="border-r p-2 font-medium text-slate-950 print:[print-color-adjust:exact]">{row.productName}</td>
@@ -356,9 +359,12 @@ function FragmentRow({ row, index, productColor, products, units, allowedUnits, 
     <td className="border-r p-2 text-right">{isDraft && canManage ? <input form={formId} name="unit_cost" type="number" min="0" step="any" value={edit.unitCost} onChange={(event) => setEdit({ ...edit, unitCost: event.target.value })} className="w-24 rounded-md border px-2 py-1.5 text-right" aria-label={`Precio unitario de ${row.productName}`} /> : money(row.unitPrice)}</td>
     {showFinancialTotals ? <td className="border-r p-2 text-right font-medium tabular-nums">{money(Number.isFinite(total) ? total : row.total)}</td> : null}
     <td className="border-r p-2">{isDraft && canManage ? <div className="space-y-1">
-      <select form={formId} name="reference_unit_id" value={edit.referenceUnitId} onChange={(event) => setEdit({ ...edit, referenceUnitId: event.target.value, referenceOrigin: edit.referencePrice ? "manual" : "" })} className="w-full rounded-md border px-2 py-1.5" aria-label={`Unidad referencial de ${row.productName}`}><option value="">Sin unidad</option>{referenceUnits.filter((unit) => unit.dimensionId === baseUnit?.dimensionId).map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select>
-      <input form={formId} name="reference_price" type="number" min="0" step="any" value={edit.referencePrice} onChange={(event) => setEdit({ ...edit, referencePrice: event.target.value, referenceOrigin: event.target.value ? "manual" : "" })} className="w-full rounded-md border px-2 py-1.5 text-right" aria-label={`Precio referencial de ${row.productName}`} />
-    </div> : row.referencePrice === null ? "—" : `${money(row.referencePrice)} / ${units.find((unit) => unit.id === row.referenceUnitId)?.symbol ?? "UD"}`}</td>
+      <select form={formId} name="reference_unit_id" value={edit.referenceUnitId} onChange={(event) => setEdit({ ...edit, referenceUnitId: event.target.value, referenceOrigin: edit.referenceOrigin })} className="w-full rounded-md border px-2 py-1.5" aria-label={`Unidad referencial de ${row.productName}`}><option value="">Sin unidad</option>{units.filter((unit) => unit.id === edit.referenceUnitId || referenceUnits.some((candidate) => candidate.id === unit.id && unit.dimensionId === baseUnit?.dimensionId)).map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select>
+      <input form={formId} name="reference_price" type="number" min="0" step="any" value={displayedReference} onChange={(event) => setEdit({ ...edit, referencePrice: event.target.value, referenceOrigin: "manual" })} className="w-full rounded-md border px-2 py-1.5 text-right" aria-label={`Precio referencial de ${row.productName}`} />
+      <p className="text-xs text-slate-600">{automatic ? autoReference === null ? "Falta equivalencia física fija de la presentación o unidad compatible" : "Calculado automáticamente" : "Ingresado manualmente"}</p>
+      {displayedReference !== "" ? <p className="text-xs">Bs {money(Number(displayedReference))} / {units.find((unit) => unit.id === edit.referenceUnitId)?.symbol}</p> : null}
+      {!automatic ? <button type="button" onClick={() => setEdit({ ...edit, referenceOrigin: "calculated" })} className="text-xs text-emerald-800 underline">Volver al cálculo automático</button> : null}
+    </div> : <><p>{row.referencePrice === null ? "—" : `Histórico guardado: Bs ${money(row.referencePrice)} / ${units.find((unit) => unit.id === row.referenceUnitId)?.symbol ?? "UD"}`}</p><p className="text-xs text-slate-500">{row.referencePriceOrigin === "manual" ? "Ingresado manualmente" : "Referencia histórica"}</p>{autoReference !== null ? <p className="text-xs text-emerald-800">Referencia informativa actual: Bs {money(autoReference)} / {units.find((unit) => unit.id === edit.referenceUnitId)?.symbol}</p> : null}</>}</td>
     <td className="border-r p-2">{isDraft && canManage ? <textarea form={formId} name="notes" maxLength={2000} value={edit.notes} onChange={(event) => setEdit({ ...edit, notes: event.target.value })} className="min-h-14 w-full rounded-md border px-2 py-1.5" aria-label={`Observaciones de ${row.productName}`} /> : row.notes || "—"}</td>
     <td className="border-r p-2">{isDraft && canManage ? <div className="space-y-1">
       <div className="flex gap-1"><input form={formId} name="effective_quantity" type="number" min="0.000001" step="any" value={edit.effectiveQuantity} onChange={(event) => setEdit({ ...edit, effectiveQuantity: event.target.value })} placeholder="Cantidad útil" className="w-28 min-w-0 rounded-md border px-2 py-1.5 text-right" aria-label={`Cantidad efectiva para ${row.productName}`} /><select form={formId} name="effective_unit_id" value={edit.effectiveUnitId} onChange={(event) => changeEffectiveUnit(event.target.value)} className="min-w-20 rounded-md border px-1" aria-label={`Unidad física efectiva de ${row.productName}`}>{compatibleUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.symbol}</option>)}</select></div>
@@ -368,14 +374,14 @@ function FragmentRow({ row, index, productColor, products, units, allowedUnits, 
       <form id={formId} onSubmit={onUpdate}>
         <input type="hidden" name="id" value={row.id} />
         <input type="hidden" name="expected_updated_at" value={savedAt} />
-        <input type="hidden" name="reference_price_origin" value={edit.referenceOrigin} />
+        <input type="hidden" name="reference_price_origin" value={displayedReference === "" ? "" : edit.referenceOrigin} />
       </form>
       <span className="block text-xs font-medium">{isDraft ? "Borrador" : "Confirmado · protegido"}</span>
       {isDraft && canManage ? <div className="mt-1 flex flex-wrap gap-1">
-        <button form={formId} type="submit" disabled={pending || !changed || !edit.quantity || !edit.unitCost || ((edit.allowedUnitId === UNMEASURED_COMMERCIAL) && !edit.commercialLabel.trim())} className="rounded-md bg-emerald-800 px-2 py-1.5 text-xs text-white disabled:opacity-50">Guardar</button>
+        <button form={formId} type="submit" disabled={pending || !(changed || referenceChanged) || !edit.quantity || !edit.unitCost || ((edit.allowedUnitId === UNMEASURED_COMMERCIAL) && !edit.commercialLabel.trim())} className="rounded-md bg-emerald-800 px-2 py-1.5 text-xs text-white disabled:opacity-50">Guardar</button>
         <button type="button" disabled={!changed || pending} onClick={() => setEdit(initialEdit)} className="rounded-md border px-2 py-1.5 text-xs disabled:opacity-50">Descartar</button>
         <button type="button" disabled={pending} onClick={() => onAnnul(row.receiptId)} className="rounded-md border border-rose-300 px-2 py-1.5 text-xs text-rose-800">Anular borrador</button>
-        {row.actualBaseQuantityRecorded ? <button type="button" disabled={pending || changed} onClick={() => onConfirm(row.receiptId)} className="rounded-md border border-emerald-800 px-2 py-1.5 text-xs text-emerald-900 disabled:opacity-50">Confirmar ingreso</button> : <span className="w-full text-[11px] text-amber-800">Mide la cantidad efectiva antes de confirmar.</span>}
+        {row.actualBaseQuantityRecorded ? <button type="button" disabled={pending || changed || referenceChanged} onClick={() => onConfirm(row.receiptId)} className="rounded-md border border-emerald-800 px-2 py-1.5 text-xs text-emerald-900 disabled:opacity-50">Confirmar ingreso</button> : <span className="w-full text-[11px] text-amber-800">Mide la cantidad efectiva antes de confirmar.</span>}
       </div> : null}
       {!isDraft && canRectifyConfirmed ? <button type="button" onClick={() => setRectificationOpen((open) => !open)} aria-expanded={rectificationOpen} className="mt-1 rounded-md border border-amber-700 px-2 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-50 print:hidden">{rectificationOpen ? "Cerrar rectificación" : "Rectificar con auditoría"}</button> : null}
     </td>
@@ -443,6 +449,12 @@ function ConfirmedPurchaseRectification({ row, products, units, allowedUnits, pr
     setReferenceOrigin("");
   }
 
+  const rectificationAuto = usesUnmeasuredPresentation
+    ? measuredPurchaseReference(unitCost, sourceQuantity, effectiveQuantity, units.find((unit) => unit.id === effectiveUnitId), units.find((unit) => unit.id === referenceUnitId))
+    : calculatedPurchaseReference(unitCost,
+    purchaseReferenceSource(productId, allowedUnits.find((item) => item.id === allowedUnitId && item.productId === productId), units, presentations),
+    units.find((item) => item.id === referenceUnitId));
+  const rectificationReference = referenceOrigin === "calculated" ? rectificationAuto?.toString() ?? "" : referencePrice;
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -470,15 +482,15 @@ function ConfirmedPurchaseRectification({ row, products, units, allowedUnits, pr
       <label className="text-xs font-medium">Costo unitario Bs<input name="unit_cost" type="number" min="0" step="any" required value={unitCost} onChange={(event) => setUnitCost(event.target.value)} className="mt-1 w-full rounded-md border px-2 py-2" /></label>
       <label className="text-xs font-medium">Cantidad física corregida<input name="effective_quantity" type="number" min="0.000001" step="any" required={usesUnmeasuredPresentation} value={effectiveQuantity} onChange={(event) => setEffectiveQuantity(event.target.value)} placeholder={usesUnmeasuredPresentation ? "Requerida" : "Usar equivalencia configurada"} className="mt-1 w-full rounded-md border px-2 py-2" /></label>
       <label className="text-xs font-medium">Unidad física<select value={effectiveUnitId} onChange={(event) => setEffectiveUnitId(event.target.value)} className="mt-1 w-full rounded-md border px-2 py-2"><option value="">Sin cantidad física manual</option>{physicalUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select><input type="hidden" name="effective_unit_id" value={effectiveQuantity ? effectiveUnitId : ""} /></label>
-      <label className="text-xs font-medium">Unidad precio referencial<select name="reference_unit_id" value={referenceUnitId} onChange={(event) => { setReferenceUnitId(event.target.value); setReferenceOrigin(referencePrice ? "manual" : ""); }} className="mt-1 w-full rounded-md border px-2 py-2"><option value="">Sin unidad</option>{referenceUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select></label>
-      <label className="text-xs font-medium">Precio referencial<input name="reference_price" type="number" min="0" step="any" value={referencePrice} onChange={(event) => { setReferencePrice(event.target.value); setReferenceOrigin(event.target.value ? "manual" : ""); }} className="mt-1 w-full rounded-md border px-2 py-2" /></label>
-      <label className="text-xs font-medium">Origen del precio<select value={referenceOrigin} onChange={(event) => setReferenceOrigin(event.target.value as "manual" | "calculated" | "")} className="mt-1 w-full rounded-md border px-2 py-2"><option value="">Sin precio</option><option value="manual">Manual</option><option value="calculated">Calculado</option></select></label>
+      <label className="text-xs font-medium">Unidad precio referencial<select name="reference_unit_id" value={referenceUnitId} onChange={(event) => setReferenceUnitId(event.target.value)} className="mt-1 w-full rounded-md border px-2 py-2"><option value="">Sin unidad</option>{referenceUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select></label>
+      <label className="text-xs font-medium">Precio referencial<input name="reference_price" type="number" min="0" step="any" value={rectificationReference} onChange={(event) => { setReferencePrice(event.target.value); setReferenceOrigin("manual"); }} className="mt-1 w-full rounded-md border px-2 py-2" /></label>
+      <label className="text-xs font-medium">Origen del precio<select value={referenceOrigin} onChange={(event) => setReferenceOrigin(event.target.value as "manual" | "calculated" | "")} className="mt-1 w-full rounded-md border px-2 py-2"><option value="">Sin precio</option><option value="manual">Manual</option><option value="calculated">Calculado automáticamente</option></select>{referenceOrigin === "calculated" && rectificationAuto === null ? <p>Falta equivalencia física fija o unidad compatible.</p> : null}</label>
       <label className="text-xs font-medium sm:col-span-2">Observaciones<textarea name="notes" maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1 w-full rounded-md border px-2 py-2" /></label>
       <label className="text-xs font-medium sm:col-span-2">Motivo obligatorio<textarea name="reason" minLength={8} maxLength={500} required placeholder="Explica por qué debe corregirse la compra" className="mt-1 w-full rounded-md border px-2 py-2" /></label>
     </div>
     <input type="hidden" name="id" value={row.id} />
     <input type="hidden" name="expected_updated_at" value={row.updatedAt} />
-    <input type="hidden" name="reference_price_origin" value={referencePrice ? referenceOrigin : ""} />
+    <input type="hidden" name="reference_price_origin" value={rectificationReference !== "" ? referenceOrigin : ""} />
     <p className="mt-2 text-xs text-slate-600">Costo comercial estimado: Bs {(Number(sourceQuantity) * Number(unitCost)).toFixed(2)}. La corrección no cambia recibos emitidos y se bloquea si existen movimientos posteriores incompatibles.</p>
     {message ? <p role="alert" className="mt-2 rounded-md bg-rose-50 p-2 text-sm text-rose-900">{message}</p> : null}
     <button type="submit" disabled={pending} className="mt-3 rounded-md bg-amber-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Guardando…" : "Confirmar rectificación auditada"}</button>
