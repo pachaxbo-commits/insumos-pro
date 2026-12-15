@@ -1,0 +1,183 @@
+{
+  "project": "tekfwbhvqtojpfqusosg",
+  "readOnly": true,
+  "migrations": 147,
+  "count": 7,
+  "rpcContracts": [
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "body_md5": "c6273347515785ba34ce9169dc013f0b",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "name": "create_qb_warehouse_purchase_draft",
+      "result": "uuid",
+      "securityDefiner": true,
+      "signature": "p_receipt_date date, p_product_id uuid, p_allowed_unit_id uuid, p_source_kind text, p_source_unit_id uuid, p_product_presentation_id uuid, p_source_label text, p_source_quantity numeric, p_base_unit_id uuid, p_base_unit_symbol text, p_base_quantity numeric, p_conversion_factor numeric, p_unit_cost numeric, p_total_cost numeric, p_reference_unit_id uuid, p_reference_price numeric, p_reference_price_origin text, p_notes text, p_dimension_code text, p_snapshot jsonb"
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "body_md5": "bb3cbffb99a0587e543efdd9eb46b16a",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "name": "rectify_qb_confirmed_warehouse_purchase",
+      "result": "jsonb",
+      "securityDefiner": true,
+      "signature": "p_line_id uuid, p_expected_updated_at timestamp with time zone, p_product_id uuid, p_source_quantity numeric, p_unit_cost numeric, p_allowed_unit_id uuid, p_commercial_label text, p_reference_unit_id uuid, p_reference_price numeric, p_reference_price_origin text, p_notes text, p_effective_quantity numeric, p_effective_unit_id uuid, p_reason text, p_idempotency_key uuid"
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "body_md5": "42bd1b2a2fa17826b0300e3c2b1132c3",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "name": "update_qb_warehouse_purchase_draft",
+      "result": "uuid",
+      "securityDefiner": true,
+      "signature": "p_line_id uuid, p_expected_updated_at timestamp with time zone, p_source_quantity numeric, p_unit_cost numeric, p_allowed_unit_id uuid, p_commercial_label text, p_reference_unit_id uuid, p_reference_price numeric, p_reference_price_origin text, p_notes text, p_effective_quantity numeric, p_effective_unit_id uuid"
+    }
+  ],
+  "cases": [
+    {
+      "idPrefix": "27b4bbee",
+      "date": "2026-12-07",
+      "product": "PAPA HOLANDESA GRANDE",
+      "status": "confirmado",
+      "source": "CARGA",
+      "dimension": "legacy_dump",
+      "inventoryUnit": "KG",
+      "referenceUnit": null,
+      "referencePrice": null,
+      "origin": null,
+      "measured": true,
+      "classification": "Unidad antigua incompatible",
+      "findings": [
+        "Unidad antigua incompatible",
+        "Compra historica: rectificacion auditada si se decide corregir"
+      ],
+      "historicalChangeRequiresRectification": true,
+      "actorNameMatchesMica": false
+    },
+    {
+      "idPrefix": "acafff28",
+      "date": "2026-11-29",
+      "product": "PIMENTON ROJO",
+      "status": "borrador",
+      "source": "CAJA",
+      "dimension": "legacy_dump",
+      "inventoryUnit": "UNIDAD",
+      "referenceUnit": null,
+      "referencePrice": null,
+      "origin": null,
+      "measured": false,
+      "classification": "Unidad antigua incompatible",
+      "findings": [
+        "Unidad antigua incompatible",
+        "Presentacion sin equivalencia y sin medicion"
+      ],
+      "historicalChangeRequiresRectification": false,
+      "actorNameMatchesMica": false
+    },
+    {
+      "idPrefix": "90866c89",
+      "date": "2026-11-28",
+      "product": "PIMENTON ROJO",
+      "status": "confirmado",
+      "source": "SACO",
+      "dimension": "legacy_dump",
+      "inventoryUnit": "UNIDAD",
+      "referenceUnit": null,
+      "referencePrice": null,
+      "origin": null,
+      "measured": true,
+      "classification": "Unidad antigua incompatible",
+      "findings": [
+        "Unidad antigua incompatible",
+        "Compra historica: rectificacion auditada si se decide corregir"
+      ],
+      "historicalChangeRequiresRectification": true,
+      "actorNameMatchesMica": false
+    },
+    {
+      "idPrefix": "07762196",
+      "date": "2026-11-26",
+      "product": "PIMENTON VERDE",
+      "status": "confirmado",
+      "source": "SACO",
+      "dimension": "legacy_dump",
+      "inventoryUnit": "UNIDAD",
+      "referenceUnit": "CUARTILLA",
+      "referencePrice": 10,
+      "origin": "manual",
+      "measured": true,
+      "classification": "Unidad antigua incompatible",
+      "findings": [
+        "Unidad antigua incompatible",
+        "Referencia manual registrada: conservar; intencion no inferida"
+      ],
+      "historicalChangeRequiresRectification": true,
+      "actorNameMatchesMica": false
+    },
+    {
+      "idPrefix": "6af68f58",
+      "date": "2026-11-26",
+      "product": "TOMATE",
+      "status": "confirmado",
+      "source": "CAJA",
+      "dimension": "legacy_dump",
+      "inventoryUnit": "KG",
+      "referenceUnit": "ARROBA",
+      "referencePrice": 50,
+      "origin": "manual",
+      "measured": true,
+      "classification": "Unidad antigua incompatible",
+      "findings": [
+        "Unidad antigua incompatible",
+        "Referencia manual registrada: conservar; intencion no inferida"
+      ],
+      "historicalChangeRequiresRectification": true,
+      "actorNameMatchesMica": false
+    },
+    {
+      "idPrefix": "95c70372",
+      "date": "2026-11-26",
+      "product": "NARANJA",
+      "status": "confirmado",
+      "source": "UNIDAD (UNIDAD)",
+      "dimension": "legacy_dump",
+      "inventoryUnit": "UNIDAD",
+      "referenceUnit": null,
+      "referencePrice": null,
+      "origin": null,
+      "measured": true,
+      "classification": "Unidad antigua incompatible",
+      "findings": [
+        "Unidad antigua incompatible",
+        "Compra historica: rectificacion auditada si se decide corregir"
+      ],
+      "historicalChangeRequiresRectification": true,
+      "actorNameMatchesMica": false
+    },
+    {
+      "idPrefix": "5fc07370",
+      "date": "2026-11-13",
+      "product": "PAPA HOLANDESA GRANDE",
+      "status": "confirmado",
+      "source": "KG (KG)",
+      "dimension": "legacy_dump",
+      "inventoryUnit": "KG",
+      "referenceUnit": null,
+      "referencePrice": null,
+      "origin": null,
+      "measured": true,
+      "classification": "Unidad antigua incompatible",
+      "findings": [
+        "Unidad antigua incompatible",
+        "Compra historica: rectificacion auditada si se decide corregir"
+      ],
+      "historicalChangeRequiresRectification": true,
+      "actorNameMatchesMica": false
+    }
+  ]
+}

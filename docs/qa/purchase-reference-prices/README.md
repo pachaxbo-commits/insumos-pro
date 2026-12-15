@@ -1,5 +1,7 @@
 # Precios referenciales de compras — auditoría y QA
 
+**Cierre integral actualizado:** [RPC completos, persistencia, Excel autenticado y diagnóstico real de Production](final-qa/README.md). Los bloqueos registrados al final de este informe inicial quedan sustituidos por ese cierre.
+
 Base: `origin/main` en `6faea18`. Rama: `codex/purchase-reference-prices-20261215`.
 Trabajo aislado en worktree; los archivos ajenos de la carpeta original se conservaron.
 
