@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {readFileSync,writeFileSync} from 'node:fs';
+const prod=JSON.parse(readFileSync('docs/qa/purchase-reference-prices/final-qa/production-readonly.json','utf8'));
+const r=spawnSync('docker',['exec','supabase_db_qb-pr33-qa-147','psql','-U','postgres','-d','postgres','-Atc',"select jsonb_agg(jsonb_build_object('name',p.proname,'body',p.prosrc)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('create_qb_warehouse_purchase_draft','update_qb_warehouse_purchase_draft','rectify_qb_confirmed_warehouse_purchase');"],{encoding:'utf8'});
+assert.equal(r.status,0);
+const saved=JSON.parse(readFileSync('docs/qa/purchase-reference-prices/final-qa/rpc-evidence.json','utf8'));
+const matches=JSON.parse(r.stdout).map(row=>{
+ const kind=row.name==='create_qb_warehouse_purchase_draft'?'v_kind':'v_source_kind';
+ const patched=`(v_source_unit.conversion_factor_to_base * (case when ${kind} = 'product_presentation' then v_presentation.conversion_factor_to_base else 1 end))`;
+ const original=row.body.replace(patched,'(v_factor * v_base_unit.conversion_factor_to_base)');
+ const hash=createHash('md5').update(original).digest('hex');
+ const remote=prod.rpcContracts.find(p=>p.name===row.name);
+ const expected=remote.body_md5;
+ const qa=saved.migration.completeRPCs.find(p=>p.name===row.name);
+ for(const field of ['signature','result','acl','securityDefiner','config']) assert.deepEqual(qa[field],remote[field]);
+ return {name:row.name,qaBaselineMD5:hash,productionMD5:expected,match:hash===expected,signatureAndPermissionsMatch:true};
+});
+console.log(JSON.stringify(matches,null,2));
+const evidence=JSON.parse(readFileSync('docs/qa/purchase-reference-prices/final-qa/rpc-evidence.json','utf8'));
+evidence.migration.productionBaselineComparison=matches;
+writeFileSync('docs/qa/purchase-reference-prices/final-qa/rpc-evidence.json',JSON.stringify(evidence,null,2));
+assert.ok(matches.every(row=>row.match),'QA full RPC baseline differs from Production');

@@ -72,15 +72,15 @@ test("operating expense workflow remains mounted and its server action is unchan
   assert.match(warehouseActions, /save_qb_warehouse_operating_expenses/);
 });
 test("conversion uses configured unit factors, not nominal carga", () => { assert.equal(referenceCostForUnit(48, { dimensionId: "weight", factorToBase: 10 }, { dimensionId: "weight", factorToBase: 1 }), 4.8); assert.match(migration, /v_base_unit\.conversion_factor_to_base\s*\/\s*v_reference_unit\.conversion_factor_to_base/); });
-test("configured physical conversion calculates reference, presentation does not", () => {
+test("configured physical equivalence calculates regardless of commercial name", () => {
   assert.equal(autoReferencePriceFromPurchaseUnit(28, { label: "KG", dimensionId: "weight", factorToBase: 1 }, { dimensionId: "weight", factorToBase: 0.25 }), 7);
-  assert.equal(autoReferencePriceFromPurchaseUnit(280, { label: "CARGA", dimensionId: "weight", factorToBase: 10 }, { dimensionId: "weight", factorToBase: 1 }), null);
+  assert.equal(autoReferencePriceFromPurchaseUnit(280, { label: "CARGA", dimensionId: "weight", factorToBase: 10 }, { dimensionId: "weight", factorToBase: 1 }), 28);
   assert.equal(autoReferencePriceFromPurchaseUnit(150, { label: "CHIPA", dimensionId: "count", factorToBase: 1 }, { dimensionId: "weight", factorToBase: 1 }), null);
 });
 test("unmeasured commercial option can save without a configured unit mapping", () => {
-  assert.match(sheet, /isUnmeasuredCommercial\s*=\s*draft\.purchaseOptionId\s*===\s*UNMEASURED_COMMERCIAL/);
-  assert.match(sheet, /if\s*\(!option\s*&&\s*!isUnmeasuredCommercial\)\s*return/);
-  assert.match(sheet, /commercial_label:\s*isUnmeasuredCommercial\s*\?\s*draft\.commercialLabel/);
+  assert.match(sheet, /const commercialLabel = draft\.purchaseOptionId\.startsWith\("commercial:"\)/);
+  assert.match(sheet, /if\s*\(!option\s*&&\s*!commercialLabel\)\s*return/);
+  assert.match(sheet, /commercial_label: commercialLabel/);
   assert.match(actions, /commercial_label/);
 });
 test("commercial save errors remain visible while draft values stay in controlled inputs", () => {

@@ -1,0 +1,37 @@
+name: Purchase reference migration smoke
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261215120000_qb_purchase_reference_commercial_equivalence.sql"
+      - "scripts/qb-purchase-reference-postgres-*.sql"
+      - ".github/workflows/purchase-reference-migration.yml"
+jobs:
+  postgres-smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: qb_reference_qa
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d qb_reference_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGDATABASE: qb_reference_qa
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create isolated migration smoke fixture
+        run: psql -v ON_ERROR_STOP=1 -f scripts/qb-purchase-reference-postgres-fixture.sql
+      - name: Apply the actual migration twice
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215120000_qb_purchase_reference_commercial_equivalence.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215120000_qb_purchase_reference_commercial_equivalence.sql
+      - name: Assert commercial references and preserved function body and ACLs
+        run: psql -v ON_ERROR_STOP=1 -f scripts/qb-purchase-reference-postgres-assert.sql

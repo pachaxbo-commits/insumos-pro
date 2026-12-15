@@ -1,3 +1,5 @@
+import { calculatedPurchaseReference, measuredPurchaseReference, purchaseReferenceSource } from "@/lib/warehouse-purchases/model";
+
 import ExcelJS from "exceljs";
 import type { NextRequest } from "next/server";
 
@@ -19,6 +21,11 @@ export async function GET(request: NextRequest) {
   if (error) return new Response("No se pudo cargar la hoja de compras.", { status: 503 });
 
   const units = new Map(catalog.qbUnits.map((unit) => [unit.id, unit.name]));
+  const physicalUnits = catalog.qbUnits.map((unit) => ({ id: unit.id, dimensionId: unit.dimension_id,
+    dimensionCode: catalog.qbUnitDimensions.find((dimension) => dimension.id === unit.dimension_id)?.code ?? "",
+    factorToBase: Number(unit.conversion_factor_to_base), isActive: unit.is_active }));
+  const presentations = catalog.qbProductPresentations.map((item) => ({ id: item.id, productId: item.product_id,
+    baseUnitId: item.base_unit_id, conversionFactorToBase: Number(item.conversion_factor_to_base), isActive: item.is_active, allowPurchase: item.allow_purchase }));
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet("Compras almacén");
   sheet.addRow(["QB INSUMOS · HOJA DE COMPRAS PARA ALMACÉN"]);
@@ -30,13 +37,24 @@ export async function GET(request: NextRequest) {
     { key: "purchaseUnitPrice", width: 16 }, { key: "total", width: 16 },
     { key: "referenceUnit", width: 21 }, { key: "referencePrice", width: 20 },
     { key: "notes", width: 45 }, { key: "status", width: 15 },
+    { key: "referenceOrigin", width: 24 }, { key: "informativeReference", width: 30 },
   ];
-  sheet.addRow(["N°", "Descripción", "Ud compra", "Cant.", "PU compra", "Total Bs", "Unidad referencia", "Precio referencial", "Observaciones", "Estado"]);
-  rows.forEach((row, index) => sheet.addRow([
+  sheet.addRow(["N°", "Descripción", "Ud compra", "Cant.", "PU compra", "Total Bs", "Unidad referencia", "Precio referencial", "Observaciones", "Estado", "Origen referencia guardada", "Referencia informativa (configuración actual)"]);
+  rows.forEach((row, index) => {
+    const mapping = catalog.qbProductAllowedUnits.find((item) => item.id === row.allowedUnitId && item.product_id === row.productId);
+    const informative = row.sourceKind === "commercial_unmeasured"
+      ? measuredPurchaseReference(row.unitPrice === null ? "" : String(row.unitPrice), String(row.quantity),
+        row.actualBaseQuantityRecorded ? String(row.baseQuantity) : "", physicalUnits.find((unit) => unit.id === row.baseUnitId),
+        physicalUnits.find((unit) => unit.id === row.referenceUnitId))
+      : calculatedPurchaseReference(row.unitPrice === null ? "" : String(row.unitPrice),
+      purchaseReferenceSource(row.productId, mapping ? { unitId: mapping.unit_id, presentationId: mapping.presentation_id, isActive: mapping.is_active } : undefined, physicalUnits, presentations),
+      physicalUnits.find((unit) => unit.id === row.referenceUnitId));
+    sheet.addRow([
     index + 1, row.productName, row.unitLabel, row.quantity, row.unitPrice,
     row.total ?? "", row.referenceUnitId ? units.get(row.referenceUnitId) ?? "" : "", row.referencePrice,
-    row.notes, row.status,
-  ]));
+    row.notes, row.status, row.referencePriceOrigin ?? "Sin origen registrado", informative,
+  ]);
+  });
   sheet.addRow(["", "TOTAL", "", "", "", rows.reduce((sum, row) => sum + (row.total ?? 0), 0)]);
   sheet.addRow([]);
   sheet.addRow(["GASTOS OPERATIVOS"]);
@@ -47,8 +65,8 @@ export async function GET(request: NextRequest) {
   sheet.addRow(["", "SUBTOTAL MERCADERÍA", "", "", "", merchandiseSubtotal]);
   sheet.addRow(["", "TOTAL EGRESOS", "", "", "", merchandiseSubtotal + expenses.reduce((sum, expense) => sum + expense.amount, 0)]);
   sheet.getColumn(4).numFmt = "#,##0.######";
-  for (const index of [5, 6, 8]) sheet.getColumn(index).numFmt = '"Bs "#,##0.00';
-  sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, rows.length + 4), column: 10 } };
+  for (const index of [5, 6, 8, 12]) sheet.getColumn(index).numFmt = '"Bs "#,##0.00';
+  sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, rows.length + 4), column: 12 } };
   sheet.getRow(4).font = { bold: true };
   expensesTotalRow.font = { bold: true };
   sheet.lastRow!.font = { bold: true };

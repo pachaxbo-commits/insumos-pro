@@ -1,0 +1,12 @@
+import {spawnSync} from 'node:child_process';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+const workdir=join(process.env.TEMP,'qb-pr33-production-readonly');
+if(readFileSync(join(workdir,'supabase','.temp','project-ref'),'utf8').trim()!=='tekfwbhvqtojpfqusosg')throw new Error('Refuse unauthorized project ref');
+const r=spawnSync(process.execPath,['node_modules/supabase/dist/supabase.js','db','query','--linked','--workdir',workdir,'--file',resolve('scripts/production-close/purchase-reference-prices-readonly.sql')],{encoding:'utf8'});
+if(r.status)throw new Error('Production read-only diagnostic failed');
+const diagnostic=JSON.parse(r.stdout).rows[0].diagnostic;
+if(diagnostic.authorized_project!=='tekfwbhvqtojpfqusosg'||diagnostic.transaction_read_only!=='on')throw new Error('Unexpected read-only target');
+const evidence={project:diagnostic.authorized_project,readOnly:true,migrations:diagnostic.migration_count,count:diagnostic.count,rpcContracts:diagnostic.rpc_contracts,cases:diagnostic.cases.map(row=>({idPrefix:row.id.slice(0,8),date:row.receipt_date,product:row.product,status:row.status,source:row.source_label,dimension:row.source_dimension,inventoryUnit:row.inventory_unit_symbol,referenceUnit:row.reference_unit_symbol,referencePrice:row.reference_price,origin:row.reference_price_origin,measured:row.actual_base_quantity_recorded,classification:row.classification,findings:row.findings,historicalChangeRequiresRectification:row.historical_change_requires_rectification,actorNameMatchesMica:row.actor_name_matches_mica}))};
+writeFileSync('docs/qa/purchase-reference-prices/final-qa/production-readonly.json',JSON.stringify(evidence,null,2));
+console.log(JSON.stringify({project:evidence.project,migrations:evidence.migrations,count:evidence.count,readOnly:evidence.readOnly,contracts:evidence.rpcContracts.map(row=>({name:row.name,body_md5:row.body_md5}))}));
