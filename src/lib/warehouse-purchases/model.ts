@@ -62,15 +62,32 @@ export function calculatedPurchaseReference(price: string, source: ReferenceUnit
   return price.trim() && source && target && target.isActive !== false ? referenceCostForUnit(Number(price), source, target) : null;
 }
 
+/** Same six decimal physical quantity stored by the purchase RPC. */
+export function normalizedPurchasePhysicalQuantity(quantity: string, unit: ReferenceUnit | undefined, inventory: ReferenceUnit | undefined) {
+  if (!unit || !inventory || unit.dimensionId !== inventory.dimensionId ||
+    !Number.isFinite(Number(quantity)) || Number(quantity) <= 0 ||
+    !Number.isFinite(unit.factorToBase) || unit.factorToBase <= 0 ||
+    !Number.isFinite(inventory.factorToBase) || inventory.factorToBase <= 0) return null;
+  const result = new Decimal(quantity).mul(unit.factorToBase).div(inventory.factorToBase).toDecimalPlaces(6,Decimal.ROUND_HALF_UP).toNumber();
+  return result > 0 ? result : null;
+}
+
 // A variable commercial package needs a measurement for this purchase, never a
 // universal package factor. Match the RPC's total (4 dp) and reference (8 dp).
 export function measuredPurchaseReference(price: string, quantity: string, measuredQuantity: string,
   measuredUnit: (ReferenceUnit & { dimensionCode?: string }) | undefined,
-  target: (ReferenceUnit & { dimensionCode?: string }) | undefined) {
+  target: (ReferenceUnit & { dimensionCode?: string }) | undefined,
+  inventoryUnit?: ReferenceUnit) {
   if (!price.trim() || !Number.isFinite(Number(quantity)) || Number(quantity) <= 0 ||
     !Number.isFinite(Number(price)) || Number(price) < 0 || !measuredUnit || !target ||
     measuredUnit.dimensionCode === "legacy_dump" || target.dimensionCode === "legacy_dump" ||
     !Number.isFinite(Number(measuredQuantity)) || Number(measuredQuantity) <= 0) return null;
+  let physicalFactor = new Decimal(measuredQuantity).mul(measuredUnit.factorToBase);
+  if (inventoryUnit) {
+    const normalized = normalizedPurchasePhysicalQuantity(measuredQuantity,measuredUnit,inventoryUnit);
+    if (normalized === null) return null;
+    physicalFactor = new Decimal(normalized).mul(inventoryUnit.factorToBase);
+  }
   return referenceCostForUnit(purchaseTotal(Number(quantity), Number(price)),
-    { dimensionId: measuredUnit.dimensionId, factorToBase: Number(measuredQuantity) * measuredUnit.factorToBase }, target);
+    { dimensionId: measuredUnit.dimensionId, factorToBase: physicalFactor.toNumber() }, target);
 }

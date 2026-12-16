@@ -38,11 +38,13 @@ export async function GET(request: NextRequest) {
     { key: "referenceUnit", width: 21 }, { key: "referencePrice", width: 20 },
     { key: "notes", width: 45 }, { key: "status", width: 15 },
     { key: "referenceOrigin", width: 24 }, { key: "informativeReference", width: 30 },
+    {key:"physicalQuantity",width:20},{key:"physicalUnit",width:18},
+    {key:"documentedWeight",width:20},{key:"documentedWeightUnit",width:20},{key:"documentedKg",width:20},{key:"physicalCost",width:22},
   ];
-  sheet.addRow(["N°", "Descripción", "Ud compra", "Cant.", "PU compra", "Total Bs", "Unidad referencia", "Precio referencial", "Observaciones", "Estado", "Origen referencia guardada", "Referencia informativa (configuración actual)"]);
+  sheet.addRow(["N°", "Descripción", "Ud compra", "Cant.", "PU compra", "Total Bs", "Unidad referencia", "Precio referencial", "Observaciones", "Estado", "Origen referencia guardada", "Referencia informativa (configuración actual)","Cantidad física recibida","Unidad inventario","Peso documentado original","Unidad peso documentado","KG documentados (sin saldo)","Costo por unidad inventario"]);
   rows.forEach((row, index) => {
     const mapping = catalog.qbProductAllowedUnits.find((item) => item.id === row.allowedUnitId && item.product_id === row.productId);
-    const informative = row.sourceKind === "commercial_unmeasured"
+    const informative = row.actualBaseQuantityRecorded || row.sourceKind === "commercial_unmeasured"
       ? measuredPurchaseReference(row.unitPrice === null ? "" : String(row.unitPrice), String(row.quantity),
         row.actualBaseQuantityRecorded ? String(row.baseQuantity) : "", physicalUnits.find((unit) => unit.id === row.baseUnitId),
         physicalUnits.find((unit) => unit.id === row.referenceUnitId))
@@ -53,6 +55,9 @@ export async function GET(request: NextRequest) {
     index + 1, row.productName, row.unitLabel, row.quantity, row.unitPrice,
     row.total ?? "", row.referenceUnitId ? units.get(row.referenceUnitId) ?? "" : "", row.referencePrice,
     row.notes, row.status, row.referencePriceOrigin ?? "Sin origen registrado", informative,
+    row.actualBaseQuantityRecorded ? row.baseQuantity : null, row.baseUnitSymbol,
+    row.documentedWeightValue ?? null,row.documentedWeightUnitSymbol ?? null,row.documentedWeightKilograms ?? null,
+    row.actualBaseQuantityRecorded && row.baseQuantity > 0 && row.total !== null ? row.total / row.baseQuantity : null,
   ]);
   });
   sheet.addRow(["", "TOTAL", "", "", "", rows.reduce((sum, row) => sum + (row.total ?? 0), 0)]);
@@ -65,8 +70,8 @@ export async function GET(request: NextRequest) {
   sheet.addRow(["", "SUBTOTAL MERCADERÍA", "", "", "", merchandiseSubtotal]);
   sheet.addRow(["", "TOTAL EGRESOS", "", "", "", merchandiseSubtotal + expenses.reduce((sum, expense) => sum + expense.amount, 0)]);
   sheet.getColumn(4).numFmt = "#,##0.######";
-  for (const index of [5, 6, 8, 12]) sheet.getColumn(index).numFmt = '"Bs "#,##0.00';
-  sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, rows.length + 4), column: 12 } };
+  for (const index of [5, 6, 8, 12, 18]) sheet.getColumn(index).numFmt = '"Bs "#,##0.00';
+  sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, rows.length + 4), column: 18 } };
   sheet.getRow(4).font = { bold: true };
   expensesTotalRow.font = { bold: true };
   sheet.lastRow!.font = { bold: true };
