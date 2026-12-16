@@ -263,3 +263,30 @@ test("Hoja de Provisión distingue unidad comercial e inventario y marca peso pe
   assert.match(tableView, /Inv: \{row\.inventoryUnitSymbol\}/);
   assert.match(tableView, /Peso pendiente/);
 });
+
+
+test("matriz comercial separa KG, LIBRA y factores históricos; Excel conserva números", async () => {
+  const lines = [
+    makeLine({ orderItemId:"kg-a", requestedQuantity:2 }),
+    makeLine({ orderItemId:"kg-b", orderId:"ord-2", requestedQuantity:3 }),
+    makeLine({ orderItemId:"lb", sourceLabel:"LIBRA", requestedQuantity:4, basePerSourceQuantity:0.453592, requestedBaseQuantity:1.814368 }),
+    makeLine({ orderItemId:"box-a", sourceLabel:"CAJA", presentationId:"box", requestedQuantity:2, basePerSourceQuantity:22.5, requestedBaseQuantity:45 }),
+    makeLine({ orderItemId:"box-b", sourceLabel:"CAJA", presentationId:"box", requestedQuantity:1, basePerSourceQuantity:20, requestedBaseQuantity:20 }),
+    makeLine({ orderItemId:"legacy-a", sourceLabel:"CAJA", requestedConversionValid:false }),
+    makeLine({ orderItemId:"legacy-b", sourceLabel:"CAJA", requestedConversionValid:false }),
+  ];
+  const model=buildMarketSheetModel({ operationalDate:"2026-12-16",weightUnits:[],
+    orders:[makeOrder("ord-1","c1","A",1),makeOrder("ord-2","c2","B",2)],lines });
+  assert.equal(model.commercialRows.length,6);
+  assert.deepEqual(model.commercialRows.find(row=>row.unit==="KG").quantities,[2,3]);
+  assert.equal(model.commercialRows.find(row=>row.unit==="KG").total,5);
+  assert.equal(model.commercialRows.find(row=>row.unit==="LIBRA").total,4);
+  assert.equal(model.commercialRows.filter(row=>row.unit==="CAJA").length,4);
+  const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(await buildMarketWorkbook(model));
+  const sheet=workbook.getWorksheet("Pedido comercial");assert.ok(sheet);
+  const kgRow=model.commercialRows.findIndex(row=>row.unit==="KG")+3;
+  assert.equal(sheet.getCell(kgRow,3).value,2);
+  assert.equal(sheet.getCell(kgRow,4).value,3);
+  assert.equal(sheet.getCell(kgRow,5).value,5);
+  assert.ok(workbook.getWorksheet("Provisiones"),"physical summary remains available");
+});

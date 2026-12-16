@@ -46,6 +46,10 @@ export type QbReceiptLine = {
   previousBasePrice: number | null;
   previousSalePricePerArroba: number | null;
   previousSalePrice: number | null;
+  previousSaleUnitSymbol?: string | null;
+  previousSaleReceiptNumber?: string | null;
+  previousSaleIssuedAt?: string | null;
+  deliveredWeightKilograms?: number | null;
   salePricePerArroba: number | null;
   arrobaFactor: number | null;
   costArrobaFactor: number | null;

@@ -477,6 +477,12 @@ export function QbParametrizationPanel({
   qbParametrizationWarning,
   canManage,
 }: QbParametrizationPanelProps) {
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLocaleLowerCase("es");
+  const matches = (...values: Array<string | null | undefined>) => !query || values.some(value => value?.toLocaleLowerCase("es").includes(query));
+  const legacyDimensionIds = new Set(qbUnitDimensions.filter(d => d.code === "legacy_dump").map(d => d.id));
+  const legacyUnits = qbUnits.filter(u => legacyDimensionIds.has(u.dimension_id));
+  const generalUnits = qbUnits.filter(u => !legacyDimensionIds.has(u.dimension_id));
   const unitsById = new Map(qbUnits.map((unit) => [unit.id, unit]));
   const dimensionsById = new Map(qbUnitDimensions.map((dimension) => [dimension.id, dimension]));
   const productsById = new Map(products.map((product) => [product.id, product]));
@@ -525,6 +531,23 @@ export function QbParametrizationPanel({
         </div>
       </div>
 
+      <label className="block text-sm font-medium">Buscar unidad, producto o presentación
+        <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Ej.: tomate, arroba, caja" className="mt-1 w-full rounded border bg-white p-3 text-base" />
+      </label>
+      <section className="space-y-3 rounded-xl border bg-white p-4">
+        <h3 className="text-lg font-semibold">Equivalencias generales</h3>
+        <p className="text-sm text-slate-600">Una equivalencia solo aplica entre unidades de la misma dimensión. CAJA y SACO dependen del producto.</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {generalUnits.filter(u => u.is_active && matches(u.name,u.symbol,u.code)).map(unit => {
+            const base = generalUnits.find(u => u.dimension_id === unit.dimension_id && u.is_base);
+            const factor = base && base.conversion_factor_to_base > 0 ? unit.conversion_factor_to_base / base.conversion_factor_to_base : null;
+            return <div key={unit.id} className="rounded border p-3 text-base"><b>{unit.name}</b><p>{factor !== null ? `1 ${unit.symbol} = ${new Intl.NumberFormat("es-BO", { maximumFractionDigits: 9 }).format(factor)} ${base?.symbol}` : "Falta una unidad base válida"}</p></div>;
+          })}
+        </div>
+      </section>
+      <details className="rounded-xl border p-4">
+        <summary className="cursor-pointer text-base font-semibold">Configuración avanzada · dimensiones y unidades internas</summary>
+        <p className="my-3 text-sm text-slate-600">Los factores afectan conversiones. No cambies unidades históricas para corregir existencias.</p>
       <div className="grid gap-4 xl:grid-cols-2">
         <Card className="border-white/60 bg-card/92 shadow-sm">
           <SectionTitle title="Dimensiones" icon={<Settings2 className="size-5" />}>
@@ -621,7 +644,7 @@ export function QbParametrizationPanel({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {qbUnits.map((unit) => (
+                  {generalUnits.filter(unit => matches(unit.name,unit.symbol,unit.code)).map((unit) => (
                     <TableRow key={unit.id}>
                       <TableCell>
                         <div>
@@ -678,8 +701,14 @@ export function QbParametrizationPanel({
         </Card>
       </div>
 
+      </details>
+      <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <h3 className="text-lg font-semibold">Unidades heredadas · revisión administrativa</h3>
+        <p className="mt-1 text-sm">No son equivalencias físicas verificadas. Conserva sus referencias históricas y confirma las equivalencias reales antes de rectificar.</p>
+        <ul className="mt-2 flex flex-wrap gap-3 text-sm">{legacyUnits.filter(u => matches(u.name,u.symbol,u.code)).map(u => <li key={u.id}>{u.name} ({u.symbol})</li>)}</ul>
+      </section>
       <Card className="border-white/60 bg-card/92 shadow-sm">
-        <SectionTitle title="Presentaciones y equivalencias" icon={<PackageOpen className="size-5" />}>
+        <SectionTitle title="Presentaciones por producto" icon={<PackageOpen className="size-5" />}>
           {canEditQb ? (
             <Dialog>
               <DialogTrigger asChild>
@@ -699,6 +728,7 @@ export function QbParametrizationPanel({
           ) : null}
         </SectionTitle>
         <CardContent>
+          <p className="mb-3 text-sm text-muted-foreground">La equivalencia física se configura sin precio. La tarifa comercial es opcional y se aprueba por separado antes de emitir un recibo.</p>
           <div className="overflow-hidden rounded-2xl border border-border/70">
             <Table>
               <TableHeader>
@@ -714,7 +744,7 @@ export function QbParametrizationPanel({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {qbProductPresentations.map((presentation) => (
+                {qbProductPresentations.filter(p => matches(p.name,p.symbol,productsById.get(p.product_id)?.name)).map((presentation) => (
                   <TableRow key={presentation.id}>
                     <TableCell>{productsById.get(presentation.product_id)?.name ?? "N/D"}</TableCell>
                     <TableCell>

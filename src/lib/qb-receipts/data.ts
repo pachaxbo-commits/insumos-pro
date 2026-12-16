@@ -262,11 +262,33 @@ function calculatePricePerArroba(
   return Number(((price / unitWeightFactor) * arrobaFactor).toFixed(4));
 }
 
+async function attachCustomerSales(
+  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, receipts: QbReceipt[],
+) {
+  if (!receipts.length) return receipts;
+  type PreviousSale = { line_id: string; previous_receipt_number: string | null; previous_issued_at: string | null; previous_sale_price: number | string | null; previous_sale_unit: string | null };
+  const byLine = new Map<string, PreviousSale>();
+  for (let start = 0; start < receipts.length; start += 100) {
+    const receiptIds = receipts.slice(start, start + 100).map(receipt => receipt.id);
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await supabase.rpc("get_qb_previous_customer_sales", { p_receipts: receiptIds }).range(offset, offset + 499);
+      if (error) throw new Error("No se pudo consultar la última venta al cliente: " + error.message);
+      for (const row of (data ?? []) as PreviousSale[]) byLine.set(row.line_id, row);
+      if ((data?.length ?? 0) < 500) break;
+    }
+  }
+  for (const receipt of receipts) for (const line of receipt.lines) {
+    const previous = byLine.get(line.id);
+    line.previousSalePrice = previous?.previous_sale_price == null ? null : Number(previous.previous_sale_price);
+    line.previousSaleUnitSymbol = previous?.previous_sale_unit ?? null;
+    line.previousSaleReceiptNumber = previous?.previous_receipt_number ?? null;
+    line.previousSaleIssuedAt = previous?.previous_issued_at ?? null;
+    line.previousSalePricePerArroba = null;
+  }
+  return receipts;
+}
+
 function attachPreviousPrices(receipts: QbReceipt[]) {
-  const previousByCustomerProduct = new Map<
-    string,
-    { basePrice: number; perArroba: number | null; salePrice: number }
-  >();
   const previousPurchaseCostByProduct = new Map<
     string,
     { value: number; unitSymbol: string | null }
@@ -283,12 +305,6 @@ function attachPreviousPrices(receipts: QbReceipt[]) {
 
   for (const receipt of sorted) {
     for (const line of receipt.lines) {
-      const previous = previousByCustomerProduct.get(
-        `${receipt.customerId}:${line.productId}`,
-      );
-      line.previousBasePrice = previous?.basePrice ?? null;
-      line.previousSalePricePerArroba = previous?.perArroba ?? null;
-      line.previousSalePrice = previous?.salePrice ?? null;
       if (line.previousPurchaseCostReferenceValue === null) {
         const previousPurchaseCost = previousPurchaseCostByProduct.get(
           line.productId,
@@ -310,31 +326,6 @@ function attachPreviousPrices(receipts: QbReceipt[]) {
     }
     if (receipt.status !== "emitido") continue;
     for (const line of receipt.lines) {
-      const salePrice =
-        line.finalUnitPrice !== null && line.finalUnitPrice > 0
-          ? line.finalUnitPrice
-          : null;
-      if (
-        (line.basePriceUsed !== null && line.basePriceUsed > 0) ||
-        salePrice !== null
-      ) {
-        const prev = previousByCustomerProduct.get(
-          `${receipt.customerId}:${line.productId}`,
-        );
-        previousByCustomerProduct.set(
-          `${receipt.customerId}:${line.productId}`,
-          {
-            basePrice: line.basePriceUsed ?? prev?.basePrice ?? 0,
-            perArroba: receipt.pricingMode === "line_cost_markup"
-              ? line.saleTotalPrecise !== null && line.deliveredBaseQuantity > 0 && line.arrobaFactor !== null
-                ? Number(line.saleTotalPrecise) / line.deliveredBaseQuantity * line.arrobaFactor
-                : null
-              : line.salePricePerArroba,
-            salePrice:
-              salePrice ?? prev?.salePrice ?? (line.basePriceUsed ?? 0),
-          },
-        );
-      }
       if (
         line.purchaseCostReferenceValue !== null &&
         line.purchaseCostReferenceUnitSymbol
@@ -591,10 +582,12 @@ async function getReceiptParts(
       const deliveredBase = numberValue(row.delivered_base_quantity);
       const measuredKg = nullableNumberValue(row.actual_weight_kg);
       const arrobaKg = resolveWeightFactor(arrobaUnit, weightDimensionId);
+      const physicalUnit = row.base_unit_id ? unitById.get(row.base_unit_id) : undefined;
+      const physicalKgFactor = resolveWeightFactor(physicalUnit, weightDimensionId);
       const arrobaFactor = resolveReceiptArrobaFactor({
-        isArroba: isCanonicalReceiptArrobaUnit(lineUnit?.id, arrobaUnit?.id),
+        isArroba: isCanonicalReceiptArrobaUnit(physicalUnit?.id, arrobaUnit?.id),
         arrobaKilograms: arrobaKg,
-        unitKilograms: resolveWeightFactor(lineUnit, weightDimensionId),
+        unitKilograms: physicalKgFactor,
         measuredKilograms: measuredKg,
         deliveredQuantity: deliveredBase,
       });
@@ -603,7 +596,7 @@ async function getReceiptParts(
         isArroba: isCanonicalReceiptArrobaUnit(costUnit?.id, arrobaUnit?.id),
         arrobaKilograms: arrobaKg,
         unitKilograms: resolveWeightFactor(costUnit, weightDimensionId),
-        measuredKilograms: measuredKg,
+        measuredKilograms: null,
         deliveredQuantity: deliveredBase,
       });
       const fifoContext = fifoContextByLine.get(row.id);
@@ -667,6 +660,7 @@ async function getReceiptParts(
           arrobaUnit,
           weightDimensionId,
         ),
+        deliveredWeightKilograms: measuredKg ?? (physicalKgFactor !== null ? deliveredBase * physicalKgFactor : null),
         arrobaFactor,
         costArrobaFactor,
         arrobaReferenceIssue: arrobaFactor !== null ? null
@@ -959,7 +953,7 @@ async function getSupervisorQbReceiptsData(
   }
 
   return {
-    receipts: headers.map((row) => mapSupervisorReceipt(row, orders.get(row.id) ?? [], lines.get(row.id) ?? [], events.get(row.id) ?? [])),
+    receipts: await attachCustomerSales(supabase, headers.map((row) => mapSupervisorReceipt(row, orders.get(row.id) ?? [], lines.get(row.id) ?? [], events.get(row.id) ?? []))),
     pendingGroups: [],
     comparisonUnits: [],
   };
@@ -1024,14 +1018,14 @@ export async function getQbReceiptsData(role: UserRole): Promise<QbReceiptsData>
     ]);
 
   return {
-    receipts: attachPreviousPrices(rows.map((row) =>
+    receipts: await attachCustomerSales(supabase, attachPreviousPrices(rows.map((row) =>
       mapReceipt(
         row,
         ordersByReceipt.get(row.id) ?? [],
         linesByReceipt.get(row.id) ?? [],
         eventsByReceipt.get(row.id) ?? [],
       ),
-    )),
+    ))),
     pendingGroups,
     comparisonUnits,
   };
@@ -1103,6 +1097,7 @@ export async function getQbReceiptDetailData(
     }
   }
 
+  await attachCustomerSales(supabase, [mapped]);
   return {
     receipt: mapped,
   };

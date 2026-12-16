@@ -167,7 +167,7 @@ function CustomerChecks({ lines, stage }: { lines: MatrixLine[]; stage: "prepara
       {counts.products} productos · {counts.checks} checks
       <details className="group relative inline-block">
         <summary aria-label={description} title={description}
-          className={`grid size-4 cursor-pointer list-none place-items-center rounded-sm text-[10px] font-bold leading-none text-white marker:hidden focus-visible:ring-2 focus-visible:ring-slate-900 ${complete ? "bg-emerald-700" : "bg-red-700"}`}>
+          className={`grid size-4 cursor-pointer list-none place-items-center rounded-sm text-xs font-bold leading-none text-white marker:hidden focus-visible:ring-2 focus-visible:ring-slate-900 ${complete ? "bg-emerald-700" : "bg-red-700"}`}>
           <span aria-hidden="true">{complete ? "✓" : "!"}</span>
         </summary>
         <span className="absolute bottom-full left-0 z-50 mb-1 w-52 rounded bg-slate-900 p-2 text-left text-xs font-normal text-white">
@@ -216,7 +216,7 @@ function CoverageStatus({
     <span
       role="status"
       aria-label={`${presentation.quantityLabel}; ${presentation.verificationLabel}${presentation.deliveryLabel ? `; ${presentation.deliveryLabel}` : ""}`}
-      className={`inline-flex max-w-full flex-wrap items-center justify-center gap-1 leading-tight ${compact ? "text-[10px]" : "text-xs"}`}
+      className={`inline-flex max-w-full flex-wrap items-center justify-center gap-1 leading-tight ${compact ? "text-xs" : "text-xs"}`}
     >
       <span className={`rounded-full px-2 py-0.5 font-bold ${quantityTone}`}>{presentation.quantityLabel}</span>
       <span className={`rounded-full px-2 py-0.5 font-semibold ${verificationTone}`}>{presentation.verificationLabel}</span>
@@ -1574,19 +1574,19 @@ export function OperationalMatrix({
                                   <p className="text-base text-muted-foreground">Solicitado: {formatQuantity(line.requestedQuantity)} {line.sourceLabel}</p>
                                   {!line.requestedConversionValid ? (
                                     canAdmin && !line.deliveryMovementId ? <HistoricalEquivalenceReview line={line} /> : (
-                                      <div role="alert" className="mt-1 rounded border border-amber-300 bg-amber-50 p-1.5 text-[11px] text-amber-900">
+                                      <div role="alert" className="mt-1 rounded border border-amber-300 bg-amber-50 p-1.5 text-xs text-amber-900">
                                         <p className="font-semibold">{line.incompatibilityReason ?? "Revisar equivalencia histórica"}</p>
                                         {line.incompatibilitySolution ? <p className="mt-0.5">{line.incompatibilitySolution}</p> : null}
                                       </div>
                                     )
                                   ) : null}
                                   {stage === "preparacion" && line.requestedConversionValid && line.physicalMeasurementRequired && !(line.preparationActualWeightKg !== null && line.preparationActualWeightKg > 0) ? (
-                                    <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                                    <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">
                                       Peso real pendiente para Entrega
                                     </span>
                                   ) : null}
                                   {stage === "entrega" && line.requestedConversionValid && line.physicalMeasurementRequired && !(line.deliveryActualWeightKg !== null && line.deliveryActualWeightKg > 0) ? (
-                                    <span className="mt-1 inline-block rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-semibold text-rose-800">
+                                    <span className="mt-1 inline-block rounded bg-rose-100 px-1.5 py-0.5 text-xs font-semibold text-rose-800">
                                       Peso físico obligatorio para descontar stock
                                     </span>
                                   ) : null}
@@ -1705,7 +1705,7 @@ export function OperationalMatrix({
           data-matrix-layout="continuous-sheet"
           aria-label={`Matriz continua de todos los clientes para ${data.operationalDate}`}
         >
-          <table className="w-max min-w-full border-separate border-spacing-0 text-[10px] sm:text-xs">
+          <table className="w-max min-w-full border-separate border-spacing-0 text-sm sm:text-sm">
             <thead>
               <tr ref={customerHeaderRowRef}>
                 <th
@@ -1750,14 +1750,14 @@ export function OperationalMatrix({
                               : group.references}{" "}
                             · {group.locationLabel}
                           </span>
-                          <span className="mt-1 inline-flex rounded-full border border-slate-300 bg-white/80 px-1.5 py-0.5 text-[9px] font-semibold text-slate-700">
+                          <span className="mt-1 inline-flex rounded-full border border-slate-300 bg-white/80 px-1.5 py-0.5 text-xs font-semibold text-slate-700">
                             {groupStatus(group)}
                           </span>
                           {stage === "entrega" ? (
                             <span className="mt-1 flex max-h-24 max-w-full flex-wrap gap-1 overflow-y-auto overscroll-contain">
                               {group.orders.map((order) => (
                                 <span key={order.id} className="inline-flex items-center gap-1 rounded-full border bg-white px-1.5 py-0.5">
-                                  <span className="max-w-28 truncate text-[10px] font-semibold" title={order.reference}>{order.reference}</span>
+                                  <span className="max-w-28 truncate text-xs font-semibold" title={order.reference}>{order.reference}</span>
                                   {order.deliveryStatus === "confirmado" ? (
                                     <span role="status" className="rounded-full border-2 border-emerald-800 bg-emerald-600 px-2 py-1 text-xs font-extrabold uppercase tracking-wide text-white shadow-sm sm:text-sm">ENTREGADO</span>
                                   ) : actionableOrders([order], new Set([order.id]), "confirm").length ? (
@@ -1770,7 +1770,7 @@ export function OperationalMatrix({
                                     >
                                       {actionPending === `${order.id}:confirm` ? "Confirmando…" : "Confirmar entrega"}
                                     </Button>
-                                  ) : <span className="text-[10px] text-muted-foreground">No listo</span>}
+                                  ) : <span className="text-xs text-muted-foreground">No listo</span>}
                                 </span>
                               ))}
                             </span>
@@ -1778,7 +1778,7 @@ export function OperationalMatrix({
                           {canAdmin ? (
                             <span className="mt-1 block">
                               {group.orders.filter(canEditMatrixOrder).map((order) => (
-                                <Link key={`edit-${order.id}`} href={`/pedidos?edit=${encodeURIComponent(order.id)}`} className="mr-1 inline-flex min-h-7 items-center rounded border bg-white px-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50">
+                                <Link key={`edit-${order.id}`} href={`/pedidos?edit=${encodeURIComponent(order.id)}`} className="mr-1 inline-flex min-h-7 items-center rounded border bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                                   Editar {order.reference}
                                 </Link>
                               ))}
@@ -1786,7 +1786,7 @@ export function OperationalMatrix({
                           ) : null}
                           {group.generalNotes ? (
                             <span
-                              className="mt-1 block max-w-64 truncate text-[10px] font-semibold text-amber-800"
+                              className="mt-1 block max-w-64 truncate text-xs font-semibold text-amber-800"
                               title={group.generalNotes}
                             >
                               Nota del pedido: {group.generalNotes}
@@ -2411,7 +2411,7 @@ function PreparedMeasurementDisplay({
       ) : null}
       <div
         role={coverage.status === "unverified" || coverage.status === "over" ? "status" : undefined}
-        className={`mt-1 border-t pt-1 text-[9px] font-semibold leading-4 ${
+        className={`mt-1 border-t pt-1 text-xs font-semibold leading-4 ${
           coverage.status === "complete"
             ? "border-emerald-200 text-emerald-800"
             : coverage.status === "short"
@@ -2473,7 +2473,7 @@ function QuantityEditor({
         <span className="shrink-0 text-xs font-bold">{unitLabel}</span>
       </div>
       {quantityUnits.length > 1 ? (
-        <label className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-slate-700">
+        <label className="mt-1 flex flex-wrap items-center gap-1 text-xs text-slate-700">
           Equivalencia
           <select aria-label={'Equivalencia de ' + label.toLowerCase()}
             className="max-w-28 rounded border bg-background"
@@ -2552,8 +2552,8 @@ function HistoricalEquivalenceReview({ line }: { line: MatrixLine }) {
   }
   return <details className="mb-1 rounded border border-amber-300 bg-amber-50 p-2 text-left text-xs">
     <summary className="cursor-pointer font-semibold">Revisar equivalencia histórica · {line.productName}</summary>
-    {line.incompatibilityReason ? <p className="mt-1 text-[11px] font-medium text-amber-950">{line.incompatibilityReason}</p> : null}
-    {line.incompatibilitySolution ? <p className="mt-0.5 text-[11px] text-amber-900">{line.incompatibilitySolution}</p> : null}
+    {line.incompatibilityReason ? <p className="mt-1 text-xs font-medium text-amber-950">{line.incompatibilityReason}</p> : null}
+    {line.incompatibilitySolution ? <p className="mt-0.5 text-xs text-amber-900">{line.incompatibilitySolution}</p> : null}
     {options.length === 0 ? <p className="mt-2">{line.incompatibilitySolution ?? "Configura una equivalencia física compatible con el inventario del producto para continuar."}</p> :
       <div className="mt-2 space-y-2">
         <label className="block">Unidad comercial que corresponde a {line.sourceLabel}
@@ -2625,7 +2625,7 @@ function DesktopOrderCells(props: CellProps) {
         </td>
         <td style={cellStyle} className={cellClass}>
           {line.requestedNote ? (
-            <span className="mb-1 block max-w-44 whitespace-pre-wrap break-words text-left text-[10px] font-medium text-amber-900">
+            <span className="mb-1 block max-w-44 whitespace-pre-wrap break-words text-left text-xs font-medium text-amber-900">
               {line.requestedNote}
             </span>
           ) : null}
@@ -2664,7 +2664,7 @@ function DesktopOrderCells(props: CellProps) {
             />
           </div>
           {!editable ? (
-            <span className="mt-1 block text-[9px] font-medium text-slate-600">
+            <span className="mt-1 block text-xs font-medium text-slate-600">
               Preparación cerrada
             </span>
           ) : null}
@@ -2672,14 +2672,14 @@ function DesktopOrderCells(props: CellProps) {
         <td style={cellStyle} className={cellClass}>
           {!line.requestedConversionValid && !line.deliveryMovementId ? (
             canAdmin ? <HistoricalEquivalenceReview line={line} /> : (
-              <div role="alert" className="mb-1 rounded border border-amber-300 bg-amber-50 p-1.5 text-left text-[10px] text-amber-900">
+              <div role="alert" className="mb-1 rounded border border-amber-300 bg-amber-50 p-1.5 text-left text-xs text-amber-900">
                 <p className="font-semibold">{line.incompatibilityReason ?? "Revisar equivalencia histórica"}</p>
                 {line.incompatibilitySolution ? <p className="mt-0.5">{line.incompatibilitySolution}</p> : null}
               </div>
             )
           ) : null}
           {line.requestedConversionValid && line.physicalMeasurementRequired && !(line.preparationActualWeightKg !== null && line.preparationActualWeightKg > 0) ? (
-            <span className="mb-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+            <span className="mb-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">
               Peso real pendiente para Entrega
             </span>
           ) : null}
@@ -2713,7 +2713,7 @@ function DesktopOrderCells(props: CellProps) {
         </td>
         <td style={cellStyle} className={cellClass}>
           {line.requestedNote ? (
-            <span className="mb-1 block max-w-44 whitespace-pre-wrap break-words text-left text-[9px] font-semibold text-amber-900">
+            <span className="mb-1 block max-w-44 whitespace-pre-wrap break-words text-left text-xs font-semibold text-amber-900">
               Pedido: {line.requestedNote}
             </span>
           ) : null}
@@ -2760,7 +2760,7 @@ function DesktopOrderCells(props: CellProps) {
             />
           </div>
           {!editable ? (
-            <span className="mt-1 block text-[9px] font-medium text-slate-600">
+            <span className="mt-1 block text-xs font-medium text-slate-600">
               Entrega confirmada · Deshacer para editar
             </span>
           ) : null}
@@ -2768,7 +2768,7 @@ function DesktopOrderCells(props: CellProps) {
         <td style={cellStyle} className={cellClass}>
           {!line.requestedConversionValid && !line.deliveryMovementId ? (
             canAdmin ? <HistoricalEquivalenceReview line={line} /> : (
-              <div role="alert" className="mb-1 rounded border border-amber-300 bg-amber-50 p-1.5 text-left text-[10px] text-amber-900">
+              <div role="alert" className="mb-1 rounded border border-amber-300 bg-amber-50 p-1.5 text-left text-xs text-amber-900">
                 <p className="font-semibold">{line.incompatibilityReason ?? "Revisar equivalencia histórica"}</p>
                 {line.incompatibilitySolution ? <p className="mt-0.5">{line.incompatibilitySolution}</p> : null}
               </div>
@@ -2788,7 +2788,7 @@ function DesktopOrderCells(props: CellProps) {
           }`}
         >
           {line.requestedConversionValid && line.physicalMeasurementRequired && !(line.deliveryActualWeightKg !== null && line.deliveryActualWeightKg > 0) ? (
-            <span className="mb-1 inline-block rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-800">
+            <span className="mb-1 inline-block rounded bg-rose-100 px-1.5 py-0.5 text-xs font-semibold text-rose-800">
               Peso físico obligatorio para descontar stock
             </span>
           ) : null}
@@ -2822,12 +2822,12 @@ function DesktopOrderCells(props: CellProps) {
         </td>
         <td style={cellStyle} className={cellClass}>
           {line.requestedNote ? (
-            <span className="mb-1 block whitespace-pre-wrap break-words text-left text-[9px] font-semibold text-amber-900">
+            <span className="mb-1 block whitespace-pre-wrap break-words text-left text-xs font-semibold text-amber-900">
               Pedido: {line.requestedNote}
             </span>
           ) : null}
           {line.preparationNote ? (
-            <span className="mb-1 block whitespace-pre-wrap break-words text-left text-[9px] font-medium text-amber-800">
+            <span className="mb-1 block whitespace-pre-wrap break-words text-left text-xs font-medium text-amber-800">
               Preparación: {line.preparationNote}
             </span>
           ) : null}
@@ -2840,7 +2840,7 @@ function DesktopOrderCells(props: CellProps) {
             onBlur={onSaveDelivery}
           />
           {!deliveryReady ? (
-            <span className="mt-1 block text-[9px] font-semibold text-rose-700">
+            <span className="mt-1 block text-xs font-semibold text-rose-700">
               Preparación pendiente
             </span>
           ) : null}
@@ -2896,7 +2896,7 @@ function RowTotals({
   return (
     <td
       style={{ backgroundColor: productColor ?? "#FFFFFF" }}
-      className={`border-b px-3 py-1.5 align-top text-[11px] ${customerDividerClass()}`}
+      className={`border-b px-3 py-1.5 align-top text-sm ${customerDividerClass()}`}
     >
       <p>Solicitado: {formatQuantity(total("requestedQuantity"))}</p>
       {stage !== "pedido" ? (

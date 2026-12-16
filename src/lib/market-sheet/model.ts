@@ -106,10 +106,45 @@ export type MarketSheetRow = {
   lines: MarketSheetLineRef[];
 };
 
+export type CommercialMarketRow = {
+  key: string;
+  productName: string;
+  category: string;
+  unit: string;
+  quantities: number[];
+  total: number;
+  equivalence: string;
+};
+
+/** Commercial totals never participate in inventory allocation. */
+export function buildCommercialMarketRows(data: OperationalMatrixData, customers: MarketSheetCustomer[]): CommercialMarketRow[] {
+  const customerByOrder = new Map(customers.flatMap((customer, index) => customer.orderIds.map((id) => [id, index] as const)));
+  const rows = new Map<string, CommercialMarketRow>();
+  for (const line of data.lines) {
+    const customer = customerByOrder.get(line.orderId);
+    if (customer === undefined) continue;
+    // Identity includes the frozen factor: two boxes with different weights stay separate.
+    // Invalid snapshots remain individual lines; a label alone cannot prove equivalence.
+    const factor = line.physicalMeasurementRequired ? "variable" : line.requestedConversionValid
+      ? String(line.basePerSourceQuantity) : `review:${line.orderItemId}`;
+    const key = JSON.stringify([line.productId, line.sourceUnitId ?? null, line.presentationId ?? null,
+      line.sourceLabel, line.baseUnitId, factor]);
+    const row = rows.get(key) ?? { key, productName: line.productName, category: line.categoryName,
+      unit: line.sourceLabel, quantities: customers.map(() => 0), total: 0,
+      equivalence: line.physicalMeasurementRequired ? "Peso variable" : line.requestedConversionValid
+        ? `1 ${line.sourceLabel} = ${line.basePerSourceQuantity} ${line.baseUnitSymbol}` : "Revisar equivalencia" };
+    row.quantities[customer] = roundQuantity(row.quantities[customer] + line.requestedQuantity);
+    row.total = roundQuantity(row.total + line.requestedQuantity);
+    rows.set(key, row);
+  }
+  return [...rows.values()].sort((a,b) => a.category.localeCompare(b.category, "es") || a.productName.localeCompare(b.productName, "es") || a.unit.localeCompare(b.unit, "es"));
+}
+
 export type MarketSheetModel = {
   operationalDate: string;
   customers: MarketSheetCustomer[];
   rows: MarketSheetRow[];
+  commercialRows?: CommercialMarketRow[];
   totalLineCount: number;
   customerLineCounts: number[];
   costReferenceUnits: MarketSheetCostUnit[];
@@ -504,6 +539,7 @@ export function buildMarketSheetModel(
   );
 
   return {
+    commercialRows: buildCommercialMarketRows(data, customers),
     operationalDate: data.operationalDate,
     customers,
     rows,
