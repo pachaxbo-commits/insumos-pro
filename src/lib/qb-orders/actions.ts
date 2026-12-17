@@ -551,3 +551,14 @@ export async function cancelQbOrderBeforeDeliveryAction(
   revalidatePath("/pedidos");
   return actionState(true, "Pedido QB cancelado antes de entrega.");
 }
+
+export async function resolveQbCommercialOrderUnitAction(productId: string,label: string) {
+  const auth=await requireRoleAccess("/pedidos");
+  if(auth.user.role!=="administrador" && auth.user.role!=="supervisor") return {error:"No tienes permiso para crear pedidos."};
+  if(!z.uuid().safeParse(productId).success || !label.trim() || label.trim().length>120) return {error:"Escribe una unidad comercial válida."};
+  const supabase=await createSupabaseServerClient();
+  if(!supabase) return {error:"No se pudo conectar. Conservamos tu pedido."};
+  const {data,error}=await supabase.rpc("ensure_qb_order_commercial_unit",{p_product_id:productId,p_label:label});
+  if(error) return {error:error.message};
+  return {id:String(data),label:label.trim().toLocaleUpperCase("es")};
+}

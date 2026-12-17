@@ -1,4 +1,6 @@
 import "server-only";
+import { getCommercialPurchaseObservations } from "@/lib/units/commercial-memory-data";
+import { previousPurchaseEstimate } from "@/lib/units/commercial-memory";
 
 import { unstable_noStore as noStore } from "next/cache";
 
@@ -566,5 +568,7 @@ export async function getOperationalMatrixData(
       } : null,
     };
   });
-  return { operationalDate, role, weightUnits, orders, lines };
+  const observations=["administrador","supervisor","inventario"].includes(role) ? await getCommercialPurchaseObservations([...new Set(lines.map(line=>line.productId))]) : [];
+  return { operationalDate, role, weightUnits, orders, lines:lines.map(line=>({...line,
+    previousPurchaseEstimate:line.physicalMeasurementRequired ? previousPurchaseEstimate(observations,line.productId,line.sourceLabel,line.requestedQuantity,line.baseUnitId) : null})) };
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { getCommercialPurchaseObservations } from "@/lib/units/commercial-memory-data";
 
 import { unstable_noStore as noStore } from "next/cache";
 
@@ -247,11 +248,13 @@ export async function getInternalOrderCreationData(
     }
   }
 
+  const observations=await getCommercialPurchaseObservations(catalog.products.map(product=>product.id));
   return {
     products: catalog.products
       .map((product) => ({
         ...product,
         amountBsAvailable: role === "administrador" && product.amountBsAvailable,
+        commercialLabels: observations.filter(item=>item.productId===product.id).map(item=>item.label),
         allowedUnits: product.allowedUnits.filter(
           (unit) => !/^bs\.?$/i.test(unit.label.trim()),
         ),

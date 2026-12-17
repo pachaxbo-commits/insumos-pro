@@ -42,6 +42,7 @@ export type MatrixLine = {
   controlsActualWeight: boolean;
   categoryName: string;
   sourceLabel: string;
+  previousPurchaseEstimate?: {quantity:number;date:string} | null;
   sourceUnitId?: string | null;
   presentationId?: string | null;
   quantityUnits: MatrixQuantityUnit[];

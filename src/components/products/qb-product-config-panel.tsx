@@ -177,7 +177,7 @@ function ProductQbSettingsForm({
   useActionToast(state);
   const defaultProductId = settings?.product_id ?? productId ?? "";
   const [selectedProductId, setSelectedProductId] = useState(defaultProductId);
-  const physicalUnits = units.filter((unit) => unit.is_active && !isCurrencyUnitSymbol(unit.symbol));
+  const physicalUnits = units.filter((unit) => unit.is_active && !unit.code.startsWith("commercial_") && !isCurrencyUnitSymbol(unit.symbol));
 
   return (
     <form action={formAction} className="space-y-4">

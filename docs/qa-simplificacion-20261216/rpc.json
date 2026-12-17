@@ -1,0 +1,18 @@
+{
+  "container": "supabase_db_qb-pr33-qa-147",
+  "migrationIdempotent": true,
+  "fiveScenarios": true,
+  "priceChanges": false,
+  "variableEstimatePromoted": false,
+  "preparationWeightReused": true,
+  "existingQaRecordsUnchanged": true,
+  "qaBeforeAndAfter": {
+    "lots": "bc3b69e71aa4cba2c7e3b7b81fe3d997",
+    "lines": "7f4ee2914034d8082b3240b877f609b7",
+    "units": "9bcdd891fd987a1eccdba684b1976e1b",
+    "products": "6cc89acd7294085e4ff6ac9eba4a9bca",
+    "receipts": "24050e2f509ea7349156755c9a9fe4a0",
+    "settings": "122a33c01c0ad583ba76700e7fd65de8",
+    "movements": 19
+  }
+}

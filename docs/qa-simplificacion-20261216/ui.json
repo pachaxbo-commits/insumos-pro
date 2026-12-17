@@ -1,0 +1,21 @@
+{
+  "authenticated": true,
+  "fixedPurchaseWithoutReweighing": true,
+  "fixedPurchaseNotMarkedMeasured": true,
+  "purchaseUnitWithoutConfiguration": true,
+  "unitRemembered": true,
+  "orderSackWithoutProductVisit": true,
+  "estimateNotStoredAsMeasured": true,
+  "pendingPhysicalOrderBase": null,
+  "physicalStock": 45,
+  "preparationWeight": 21,
+  "excelHTTP": 200,
+  "viewports": [
+    390,
+    768,
+    1024,
+    1280,
+    1600
+  ],
+  "runtimeErrors": []
+}

@@ -291,9 +291,8 @@ export async function createQbMerchandiseReceiptAction(
   if ((input.effective_quantity === null) !== (input.effective_unit_id === null)) {
     return { success: false, message: "Completa cantidad y unidad física recibida." };
   }
-  if ((input.observed_weight_value === null) !== (input.observed_weight_unit_id === null) ||
-      (input.observed_weight_value !== null && input.effective_quantity === null)) {
-    return { success: false, message: "Para documentar peso, completa también la cantidad de inventario recibida y ambas unidades." };
+  if ((input.observed_weight_value === null) !== (input.observed_weight_unit_id === null)) {
+    return { success: false, message: "Completa el peso adicional y su unidad." };
   }
   if (!input.warehouse_purchase && input.effective_quantity !== null) {
     return { success: false, message: "La medición directa se registra desde la Hoja de Compras." };
@@ -667,7 +666,7 @@ export async function createQbMerchandiseReceiptAction(
       p_dimension_code: dimensionCode,
       p_snapshot: snapshotPayload,
     };
-    const { error } = input.effective_quantity !== null
+    const { error } = input.effective_quantity !== null || input.observed_weight_value !== null
       ? await access.supabase.rpc("create_qb_measured_warehouse_purchase_draft", {
           p_purchase: { ...purchase, p_observed_weight_value: input.observed_weight_value, p_observed_weight_unit_id: input.observed_weight_unit_id }, p_effective_quantity: input.effective_quantity, p_effective_unit_id: input.effective_unit_id,
         })

@@ -34,6 +34,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  resolveQbCommercialOrderUnitAction,
   createQbInternalOrderAction,
   updateQbInternalOrderAction,
 } from "@/lib/qb-orders/actions";
@@ -110,7 +111,7 @@ function normalizeSearch(value: string) {
 
 export function InternalOrderCreator({
   customers,
-  products,
+  products: originalProducts,
   initiallyOpen = false,
   editingOrder,
   onCancelEdit,
@@ -123,6 +124,11 @@ export function InternalOrderCreator({
   const editing = Boolean(editingOrder);
   const maxSelectedProducts = editing ? 30 : MAX_ORDER_PRODUCTS;
   const startingLines = initialDraftLines(editingOrder ?? undefined);
+  const [extraUnits,setExtraUnits] = useState<Record<string, {id:string;label:string}[]>>({});
+  const [customUnitLine,setCustomUnitLine] = useState<number | null>(null);
+  const [resolvingUnit,setResolvingUnit] = useState(false);
+  const [unitError,setUnitError] = useState("");
+  const products=useMemo(()=>originalProducts.map(product=>({...product,allowedUnits:[...product.allowedUnits,...(extraUnits[product.id]??[]).filter(unit=>!product.allowedUnits.some(existing=>existing.id===unit.id)).map(unit=>({...unit,kind:"universal_unit" as const,minQuantity:1,quantityStep:1,isDefault:false,sortOrder:999}))]})),[originalProducts,extraUnits]);
   const [open, setOpen] = useState(initiallyOpen || editing);
   const [step, setStep] = useState<1 | 2>(1);
   const [customerId, setCustomerId] = useState(
@@ -457,6 +463,18 @@ export function InternalOrderCreator({
     );
   }
 
+  async function chooseCommercialUnit(productId:string,lineKey:number,label:string) {
+    setUnitError("");setResolvingUnit(true);
+    updateLine(lineKey,{allowedUnitId:""});
+    try {
+      const result=await resolveQbCommercialOrderUnitAction(productId,label);
+      if(result.error || !result.id) {setUnitError(result.error ?? "No se pudo elegir la unidad.");return;}
+      setExtraUnits(current=>({...current,[productId]:[...(current[productId]??[]).filter(unit=>unit.id!==result.id),{id:result.id!,label:result.label!}]}));
+      updateLine(lineKey,{allowedUnitId:result.id});setCustomUnitLine(null);
+    } catch {setUnitError("No se pudo comprobar la unidad. Conservamos las cantidades del pedido.");}
+    finally {setResolvingUnit(false);}
+  }
+
   function productRow(productId: string) {
     const product = productIndex.get(productId);
     if (!product) return null;
@@ -532,12 +550,17 @@ export function InternalOrderCreator({
               <select
                 aria-label={`Unidad de ${product.name}`}
                 value={line.allowedUnitId}
-                onChange={(event) =>
-                  updateLine(line.key, { allowedUnitId: event.target.value })
-                }
+                disabled={resolvingUnit}
+                onChange={(event) => {
+                  if(event.target.value === "custom") {setCustomUnitLine(line.key);updateLine(line.key,{allowedUnitId:""});}
+                  else if(event.target.value.startsWith("commercial:")) void chooseCommercialUnit(product.id,line.key,event.target.value.slice(11));
+                  else {setCustomUnitLine(null);updateLine(line.key,{allowedUnitId:event.target.value});}
+                }}
                 required
                 className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm shadow-xs focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
               >
+                <option value="" disabled>Seleccionar unidad</option>
+                {[...new Set([...(product.commercialLabels ?? []),"SACO","CAJA","PAQUETE","BOLSA","CARGA"])].filter(label=>!product.allowedUnits.some(unit=>unit.label.trim().toLocaleUpperCase("es")===label)).map(label=><option key={label} value={`commercial:${label}`}>{label}</option>)}
                 {product.allowedUnits.map((unit) => (
                   <option key={unit.id} value={unit.id}>
                     {unit.label}{product.allowedUnits.some((other) => other.label === unit.label && other.kind !== unit.kind)
@@ -545,7 +568,11 @@ export function InternalOrderCreator({
                                     : ""}
                   </option>
                 ))}
+                <option value="custom">Escribir otra unidad…</option>
               </select>
+              {resolvingUnit && !line.allowedUnitId ? <span className="block text-xs text-slate-500">Seleccionando unidad…</span> : null}
+              {customUnitLine===line.key ? <Input autoFocus maxLength={120} aria-label={`Otra unidad de ${product.name}`} placeholder="Ej.: MANOJO" onBlur={event=>{if(event.target.value.trim())void chooseCommercialUnit(product.id,line.key,event.target.value);}} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();event.currentTarget.blur();}}} /> : null}
+              {!line.allowedUnitId && unitError ? <p role="alert" className="text-xs text-amber-800">{unitError}</p> : null}
             </label>
             <label className="space-y-1 text-xs font-medium text-slate-700">
               Cantidad <span className="text-blue-700">*</span>
@@ -624,7 +651,7 @@ export function InternalOrderCreator({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (step !== 2) return;
+    if (step !== 2 || resolvingUnit || customUnitLine!==null || lines.some(line=>!line.allowedUnitId)) return;
     if (submissionInFlightRef.current || (!editing && !idempotencyKey)) return;
 
     const formData = new FormData(event.currentTarget);
@@ -1038,7 +1065,7 @@ export function InternalOrderCreator({
                   type="submit"
                   className="hidden min-h-10 border-2 border-blue-800 bg-blue-700 px-4 font-semibold text-white shadow-sm hover:bg-blue-800 sm:inline-flex"
                   disabled={
-                    pending ||
+                    resolvingUnit || lines.some(line=>!line.allowedUnitId) || pending ||
                     (!editing && !idempotencyKey) ||
                     !customerId ||
                     !locationId ||
@@ -1224,7 +1251,7 @@ export function InternalOrderCreator({
                   type="submit"
                   className="min-h-10 shrink-0 border-2 border-blue-800 bg-blue-700 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
                   disabled={
-                    pending ||
+                    resolvingUnit || lines.some(line=>!line.allowedUnitId) || pending ||
                     (!editing && !idempotencyKey) ||
                     !customerId ||
                     !locationId ||
@@ -1245,6 +1272,7 @@ export function InternalOrderCreator({
             </div>
           </section>
 
+          {unitError ? <p role="alert" className="text-sm text-amber-800">{unitError}</p> : null}
           {state.message ? (
             <div
               role={state.success ? "status" : "alert"}
@@ -1270,7 +1298,7 @@ export function InternalOrderCreator({
             type="submit"
             className="min-h-11 border-2 border-blue-800 bg-blue-700 px-5 font-semibold text-white hover:bg-blue-800"
             disabled={
-              pending ||
+              resolvingUnit || lines.some(line=>!line.allowedUnitId) || pending ||
               (!editing && !idempotencyKey) ||
               !customerId ||
               !locationId ||
