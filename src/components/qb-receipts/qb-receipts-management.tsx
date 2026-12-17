@@ -714,7 +714,7 @@ function DraftEditor({
       ) : null}
 
       <Tabs value={draftStep} onValueChange={setDraftStep} className="space-y-4">
-        <TabsList className="h-auto w-full flex-wrap justify-start rounded-xl bg-muted/70 p-1">
+        <TabsList className="group-data-horizontal/tabs:h-auto h-auto w-full flex-wrap justify-start rounded-xl bg-muted/70 p-1">
           <TabsTrigger value="venta" className="min-h-10 flex-none px-4">
             <CircleDollarSign className="size-4" />
             1. Precios de venta
@@ -1109,7 +1109,7 @@ function ReceiptCard({
                     {!isSupervisor ? [line.distanceFactorPercent, line.exigencyFactorPercent, line.weatherFactorPercent, line.extraordinaryFactorPercent].map((factor, index) =>
                       <td key={index} className="px-2 py-2 text-right">{factor}%</td>) : null}
                     <td className="px-2 py-2 text-right">{line.costBaseUnitSnapshot === null ? "—" : money(Number(line.costBaseUnitSnapshot)) + "/" + line.baseUnitSymbol}</td>
-                    {!isSupervisor ? <td className="px-2 py-2 text-right font-mono text-slate-600">{line.previousSalePrice !== null ? money(line.previousSalePrice) : "Sin referencia"}</td> : null}
+                    {!isSupervisor ? <td className="px-2 py-2 text-right font-mono text-slate-600">{line.previousSalePrice !== null ? `${money(line.previousSalePrice)}/${line.previousSaleUnitSymbol ?? "unidad no documentada"} · ${line.previousSaleReceiptNumber ?? ""}` : "Sin venta anterior emitida"}</td> : null}
                     <td className="px-2 py-2 text-right font-semibold">{line.finalUnitPrice === null ? "—" : money(line.finalUnitPrice) + "/" + line.baseUnitSymbol}</td>
                     {!isSupervisor ? <>
                       <td className="px-2 py-2 text-right font-mono text-slate-600">{line.salePricePerArroba !== null ? money(line.salePricePerArroba) : "Sin equivalencia"}</td>
@@ -1568,27 +1568,27 @@ export function QbReceiptsManagement({
       </div>
 
       <Tabs defaultValue={defaultSection} className="space-y-5">
-        <TabsList className="h-auto w-full flex-wrap justify-start rounded-xl bg-muted/70 p-1">
-          <TabsTrigger value="pendientes" className="min-h-11 flex-none px-4">
+        <TabsList className="group-data-horizontal/tabs:h-auto h-auto w-full flex-wrap justify-start rounded-xl bg-muted/70 p-1">
+          <TabsTrigger value="pendientes" className="h-auto min-h-11 flex-none px-4">
             <ListChecks className="size-4" />
             Por crear
             <Badge variant="secondary" className="ml-1 rounded-full">{pendingCount}</Badge>
           </TabsTrigger>
-          <TabsTrigger value="borradores" className="min-h-11 flex-none px-4">
+          <TabsTrigger value="borradores" className="h-auto min-h-11 flex-none px-4">
             <FileText className="size-4" />
             Borradores
             <Badge variant="secondary" className="ml-1 rounded-full">{draftCount}</Badge>
           </TabsTrigger>
-          <TabsTrigger value="emitidos" className="min-h-11 flex-none px-4">
+          <TabsTrigger value="emitidos" className="h-auto min-h-11 flex-none px-4">
             <CheckCircle2 className="size-4" />
             Emitidos
             <Badge variant="secondary" className="ml-1 rounded-full">{issuedCount}</Badge>
           </TabsTrigger>
-          <TabsTrigger value="historial" className="min-h-11 flex-none px-4">
+          <TabsTrigger value="historial" className="h-auto min-h-11 flex-none px-4">
             <History className="size-4" />
             Historial por cliente
           </TabsTrigger>
-          {!isSupervisor ? <TabsTrigger value="general" className="min-h-11 flex-none px-4">Resumen general</TabsTrigger> : null}
+          {!isSupervisor ? <TabsTrigger value="general" className="h-auto min-h-11 flex-none px-4">Resumen general</TabsTrigger> : null}
         </TabsList>
 
         <TabsContent value="pendientes" className="space-y-4">

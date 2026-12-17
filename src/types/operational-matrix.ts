@@ -42,6 +42,8 @@ export type MatrixLine = {
   controlsActualWeight: boolean;
   categoryName: string;
   sourceLabel: string;
+  sourceUnitId?: string | null;
+  presentationId?: string | null;
   quantityUnits: MatrixQuantityUnit[];
   /** Canonical unit captured for the requested base quantity. */
   baseUnitId: string;

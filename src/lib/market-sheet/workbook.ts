@@ -46,6 +46,20 @@ export async function buildMarketWorkbook(model: MarketSheetModel) {
   workbook.created = new Date();
   workbook.modified = new Date();
 
+  if (model.commercialRows) {
+    const commercial = workbook.addWorksheet("Pedido comercial", {
+      views: [{ state: "frozen", xSplit: 2, ySplit: 2 }],
+      pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:2" },
+    });
+    commercial.addRow([`QB INSUMOS · ${model.operationalDate}`]);
+    commercial.addRow(["PRODUCTO", "UD", ...model.customers.map(c => c.name), "TOTAL", "EQUIVALENCIA REGISTRADA"]);
+    for (const item of model.commercialRows) commercial.addRow([item.productName, item.unit, ...item.quantities, item.total, item.equivalence]);
+    commercial.columns.forEach((column,index) => { column.width = index === 0 ? 32 : 20; });
+    commercial.eachRow((row,index) => {
+      row.font = { size: 12, bold: index <= 2 };
+      row.eachCell((cell, col) => { if (index > 2 && col >= 3 && col <= model.customers.length + 3) cell.numFmt = "0.###"; });
+    });
+  }
   const sheet = workbook.addWorksheet("Provisiones", {
     views: [{ state: "frozen", xSplit: 3, ySplit: 5 }],
     pageSetup: {

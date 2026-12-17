@@ -471,6 +471,8 @@ export async function getOperationalMatrixData(
         (category as { name?: unknown } | null)?.name ?? "Sin categoría",
       ),
       sourceLabel: String(item.source_label),
+      sourceUnitId: item.source_unit_id ? String(item.source_unit_id) : null,
+      presentationId: item.product_presentation_id ? String(item.product_presentation_id) : null,
       quantityUnits: requestedConversionValid
         ? quantityUnitOptions(item, unitsResult.data ?? [], presentationsResult.data ?? [], physicalDimensionIds)
         : [{ id: "original", label: String(item.source_label), sourceQuantity: 1 }],
