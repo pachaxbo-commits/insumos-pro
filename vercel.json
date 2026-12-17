@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
+      "codex/correcciones-operativas-20261217": false,
       "codex/reunion-recibos-provision-20261216": false,
       "codex/reunion-captura-fisica-20261216": false,
       "codex/purchase-reference-prices-20261215": false,

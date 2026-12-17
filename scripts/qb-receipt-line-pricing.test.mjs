@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { calculateReceiptLine, isCanonicalReceiptArrobaUnit, isUnconfirmedDefaultReceiptCost, resolveReceiptArrobaFactor, resolveReceiptPricingUnit, resolveReceiptSaleReferencePerArroba, sumReceiptAmounts, summarizeReceipts } from
+import { receiptReferenceAmounts, resolveReceiptHistoricalBaseKilograms, calculateReceiptLine, isCanonicalReceiptArrobaUnit, isUnconfirmedDefaultReceiptCost, resolveReceiptArrobaFactor, resolveReceiptPricingUnit, resolveReceiptSaleReferencePerArroba, sumReceiptAmounts, summarizeReceipts } from
   "../src/lib/qb-receipts/line-pricing.ts";
 import { calculateFifoReceiptLineCost, resolveReceiptCostSnapshot } from "../src/lib/qb-receipts/cost-source.ts";
 
@@ -306,4 +306,19 @@ test("consumo parcial historico sin costo o entrega mixta externa deja tarifa pe
   });
   assert.equal(mixedExternal.status, "pending_unknown_cost");
   assert.equal(mixedExternal.costBaseUnit, null);
+});
+
+
+test("referencias comerciales usan entregado y snapshots válidos sin un pesaje nuevo",()=>{
+ const line={deliveredBaseQuantity:22.5,costArrobaFactor:11.25,arrobaFactor:11.25,costTotalPrecise:"180",saleTotalPrecise:"225",purchaseCostTotal:null,lineTotal:null};
+ assert.deepEqual(receiptReferenceAmounts(line),{costPerArroba:90,salePerArroba:112.5});
+ assert.deepEqual(receiptReferenceAmounts({...line,commercialArrobaQuantity:2,costArrobaFactor:null,arrobaFactor:null}),{costPerArroba:90,salePerArroba:112.5});
+ assert.deepEqual(receiptReferenceAmounts({...line,deliveredBaseQuantity:0,costArrobaFactor:null,arrobaFactor:null}),{costPerArroba:null,salePerArroba:null});
+ const proof={product_id:"p",base_unit_id:"legacy",base_unit_symbol:"KG",source_kind:"universal_unit",source_label:"ARROBA",source_quantity:2,base_quantity:22.5,conversion_factor_to_base:11.25,product_presentation_id:null};
+ const units={KG:1,ARROBA:11.25};
+ assert.equal(resolveReceiptHistoricalBaseKilograms(proof,"p","legacy",units),1);
+ assert.equal(resolveReceiptHistoricalBaseKilograms({...proof,base_quantity:2},"p","legacy",units),null);
+ assert.equal(resolveReceiptHistoricalBaseKilograms({...proof,source_label:"CAJA"},"p","legacy",units),null);
+ assert.equal(resolveReceiptHistoricalBaseKilograms({...proof,source_kind:"product_presentation",source_label:"CAJA",product_presentation_id:"fixed"},"p","legacy",units),1);
+ assert.equal(resolveReceiptHistoricalBaseKilograms(proof,"other","legacy",units),null);
 });

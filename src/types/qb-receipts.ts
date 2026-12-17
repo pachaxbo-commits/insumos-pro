@@ -51,6 +51,7 @@ export type QbReceiptLine = {
   previousSaleIssuedAt?: string | null;
   deliveredWeightKilograms?: number | null;
   salePricePerArroba: number | null;
+  commercialArrobaQuantity?: number | null;
   arrobaFactor: number | null;
   costArrobaFactor: number | null;
   arrobaReferenceIssue?: string | null;
