@@ -1,0 +1,96 @@
+{
+  "authenticated": true,
+  "captures": [
+    {
+      "page": "compras",
+      "width": 390,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "pedidos",
+      "width": 390,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "matriz",
+      "width": 390,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "compras",
+      "width": 768,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "pedidos",
+      "width": 768,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "matriz",
+      "width": 768,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "compras",
+      "width": 1024,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "pedidos",
+      "width": 1024,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "matriz",
+      "width": 1024,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "compras",
+      "width": 1280,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "pedidos",
+      "width": 1280,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "matriz",
+      "width": 1280,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "compras",
+      "width": 1600,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "pedidos",
+      "width": 1600,
+      "http": 200,
+      "loaded": true
+    },
+    {
+      "page": "matriz",
+      "width": 1600,
+      "http": 200,
+      "loaded": true
+    }
+  ],
+  "runtimeErrors": []
+}

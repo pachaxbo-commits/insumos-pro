@@ -1,3 +1,4 @@
+import { getCommercialPurchaseObservations } from "@/lib/units/commercial-memory-data";
 import Link from "next/link";
 
 import { requireRoleAccess } from "@/lib/auth/session";
@@ -16,6 +17,7 @@ export default async function WarehousePurchasesPage({
   const date = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
     ? params.date : todayInBolivia();
   const data = await getWarehousePurchases(date, auth.user.role!);
+  const observations = await getCommercialPurchaseObservations(data.catalog.products.map(product=>product.id));
   return (
     <main className="qb-warehouse-purchase-print-page space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
@@ -30,6 +32,7 @@ export default async function WarehousePurchasesPage({
       </div>
       {data.error ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">{data.error}</p> : null}
       <WarehousePurchaseTable
+        observations={observations}
         date={date}
         rows={data.rows}
         expenses={data.expenses}

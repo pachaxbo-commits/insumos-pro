@@ -268,3 +268,16 @@ test("Caso 4: diagnóstico exacto de pedidos históricos corruptos (PAPA 2 ARROB
   assert.equal(tomateDeferred.physicalMeasurementRequired, true);
   assert.equal(tomateDeferred.baseWeightFactorToKg, 1);
 });
+
+
+test("recorded commercial labels have no physical factor and cannot convert into count inventory",()=>{
+ const label=makeUnit("commercial-saco","dim-commercial","commercial_label","SACO","SACO",1);
+ const dimensions=new Map([...dimensionsById,["dim-commercial","comercial"]]);
+ const catalog=[...units,label];
+ assert.equal(resolveWeightFactorToKg(label,catalog,dimensions),null);
+ const input={productId:"p",baseUnit:byId.get("u-kg"),sourceUnit:label,presentation:null,controlsActualWeight:true,allUnits:catalog,dimensionsById:dimensions};
+ const mass=evaluateOrderUnitCompatibility(input);
+ assert.equal(mass.valid,true);assert.equal(mass.physicalMeasurementRequired,true);
+ const count=evaluateOrderUnitCompatibility({...input,baseUnit:byId.get("u-unidad")});
+ assert.equal(count.valid,false);
+});

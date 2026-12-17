@@ -1,0 +1,27 @@
+{
+  "authenticated": true,
+  "reload": true,
+  "networkFailurePreservesDraft": true,
+  "manualPreserved": true,
+  "stockBeforeConfirmation": 0,
+  "row": {
+    "source_quantity": 2,
+    "unit_cost": 300,
+    "total_cost": 600,
+    "base_quantity": 44.6,
+    "reference_price": 148,
+    "reference_price_origin": "manual",
+    "actual_base_quantity_recorded": true
+  },
+  "documentedWeight": {
+    "commercialQuantity": 5,
+    "physicalCount": 5,
+    "weightValue": 2,
+    "weightUnit": "LIBRA",
+    "kilograms": 0.907184,
+    "stockBeforeConfirmation": 0,
+    "stockAfterConfirmation": 5
+  },
+  "excelHTTP": 200,
+  "runtimeErrors": []
+}

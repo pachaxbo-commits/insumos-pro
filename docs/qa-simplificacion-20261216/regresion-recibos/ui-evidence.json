@@ -1,0 +1,200 @@
+{
+  "authenticated": true,
+  "runtimeErrors": [],
+  "viewports": [
+    {
+      "width": 390,
+      "name": "recibo",
+      "viewport": 390,
+      "scroll": 390
+    },
+    {
+      "width": 390,
+      "name": "provision",
+      "viewport": 390,
+      "scroll": 390
+    },
+    {
+      "width": 390,
+      "name": "parametrizacion",
+      "viewport": 390,
+      "scroll": 390
+    },
+    {
+      "width": 390,
+      "name": "compras",
+      "viewport": 390,
+      "scroll": 390
+    },
+    {
+      "width": 390,
+      "name": "matriz",
+      "viewport": 390,
+      "scroll": 390
+    },
+    {
+      "width": 390,
+      "name": "pedidos",
+      "viewport": 390,
+      "scroll": 390
+    },
+    {
+      "width": 768,
+      "name": "recibo",
+      "viewport": 768,
+      "scroll": 768
+    },
+    {
+      "width": 768,
+      "name": "provision",
+      "viewport": 768,
+      "scroll": 768
+    },
+    {
+      "width": 768,
+      "name": "parametrizacion",
+      "viewport": 768,
+      "scroll": 768
+    },
+    {
+      "width": 768,
+      "name": "compras",
+      "viewport": 768,
+      "scroll": 768
+    },
+    {
+      "width": 768,
+      "name": "matriz",
+      "viewport": 768,
+      "scroll": 768
+    },
+    {
+      "width": 768,
+      "name": "pedidos",
+      "viewport": 768,
+      "scroll": 768
+    },
+    {
+      "width": 1024,
+      "name": "recibo",
+      "viewport": 1024,
+      "scroll": 1024
+    },
+    {
+      "width": 1024,
+      "name": "provision",
+      "viewport": 1024,
+      "scroll": 1024
+    },
+    {
+      "width": 1024,
+      "name": "parametrizacion",
+      "viewport": 1024,
+      "scroll": 1024
+    },
+    {
+      "width": 1024,
+      "name": "compras",
+      "viewport": 1024,
+      "scroll": 1024
+    },
+    {
+      "width": 1024,
+      "name": "matriz",
+      "viewport": 1024,
+      "scroll": 1024
+    },
+    {
+      "width": 1024,
+      "name": "pedidos",
+      "viewport": 1024,
+      "scroll": 1024
+    },
+    {
+      "width": 1280,
+      "name": "recibo",
+      "viewport": 1280,
+      "scroll": 1280
+    },
+    {
+      "width": 1280,
+      "name": "provision",
+      "viewport": 1280,
+      "scroll": 1280
+    },
+    {
+      "width": 1280,
+      "name": "parametrizacion",
+      "viewport": 1280,
+      "scroll": 1280
+    },
+    {
+      "width": 1280,
+      "name": "compras",
+      "viewport": 1280,
+      "scroll": 1280
+    },
+    {
+      "width": 1280,
+      "name": "matriz",
+      "viewport": 1280,
+      "scroll": 1280
+    },
+    {
+      "width": 1280,
+      "name": "pedidos",
+      "viewport": 1280,
+      "scroll": 1280
+    },
+    {
+      "width": 1600,
+      "name": "recibo",
+      "viewport": 1600,
+      "scroll": 1600
+    },
+    {
+      "width": 1600,
+      "name": "provision",
+      "viewport": 1600,
+      "scroll": 1600
+    },
+    {
+      "width": 1600,
+      "name": "parametrizacion",
+      "viewport": 1600,
+      "scroll": 1600
+    },
+    {
+      "width": 1600,
+      "name": "compras",
+      "viewport": 1600,
+      "scroll": 1600
+    },
+    {
+      "width": 1600,
+      "name": "matriz",
+      "viewport": 1600,
+      "scroll": 1600
+    },
+    {
+      "width": 1600,
+      "name": "pedidos",
+      "viewport": 1600,
+      "scroll": 1600
+    }
+  ],
+  "simulationUnchanged": true,
+  "provisionExport": {
+    "status": 200,
+    "sheets": [
+      "Pedido comercial",
+      "Provisiones"
+    ]
+  },
+  "reciboExport": {
+    "status": 200,
+    "sheets": [
+      "Recibo interno"
+    ]
+  }
+}

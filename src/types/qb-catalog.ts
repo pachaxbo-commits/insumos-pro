@@ -25,6 +25,7 @@ export type QbCatalogProduct = {
   categorySlug: string | null;
   sortOrder: number;
   allowedUnits: QbCatalogAllowedUnit[];
+  commercialLabels?: string[];
   amountBsAvailable?: boolean;
   isFrequent?: boolean;
 };

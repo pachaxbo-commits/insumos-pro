@@ -1,0 +1,28 @@
+{
+  "main": "5e383604d33ed2b0c29213a83e12beda7eff56af",
+  "pr34": "f59db03fe47d76bddc2fc0d0c13d7dd3bde1b313",
+  "productionVersionsMatchMain": true,
+  "expectedCounts": [
+    148,
+    149,
+    152
+  ],
+  "migrations": [
+    {
+      "name": "20261216100000_qb_previous_customer_sale_reference.sql",
+      "sha256": "83e7f883bf3c5c9141c54898d3212aaddea74d2104e8a8d3658f5fbd0bd14031"
+    },
+    {
+      "name": "20261216110000_qb_purchase_measured_capture.sql",
+      "sha256": "7851a47748389f250a4e5e10c70cad74678e247509442bbe42990123b376460f"
+    },
+    {
+      "name": "20261216120000_qb_commercial_unit_memory.sql",
+      "sha256": "bf6eb2fc30178981cc148586a3a5b2cd0d68deb59db148cf038a0a8e2182d2b6"
+    },
+    {
+      "name": "20261216130000_qb_order_commercial_memory_atomic.sql",
+      "sha256": "46773c4e3dba2941a9293fc33b7e26d977be9f42918697993bebce1c70f62f78"
+    }
+  ]
+}

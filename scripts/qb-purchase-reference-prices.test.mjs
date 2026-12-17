@@ -65,9 +65,16 @@ test('new migration replaces only one reference denominator in each reviewed RPC
  assert.match(migration,/manual review required/);
  assert.doesNotMatch(migration,/update public\.|insert into public\.|delete from public\./i);
 });
-test('fixed box reference stays commercial when the independently measured weight differs',()=>{
+test('fixed presentation estimate remains available without applying a measurement',()=>{
  assert.equal(calculatedPurchaseReference('270',purchaseReferenceSource('p',{unitId:null,presentationId:'box'},units,[box]),arroba),135);
  const physicalInventoryCost=270/20;
  assert.equal(physicalInventoryCost,13.5);
  assert.notEqual(physicalInventoryCost*11.25,135);
+});
+
+
+test('measured fixed presentation wins and rounds to the persisted physical precision',()=>{
+ assert.equal(measuredPurchaseReference('270','2','44.6',kg,arroba,kg),136.21076233);
+ assert.equal(measuredPurchaseReference('10','1','0.123456789',kg,kg,kg),80.9998623);
+ assert.equal(measuredPurchaseReference('10','1','2',libra,arroba,{...kg,dimensionId:'unidad'}),null);
 });

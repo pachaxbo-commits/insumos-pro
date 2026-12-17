@@ -87,7 +87,10 @@ export const internalOrderItemSchema = z
         })
         .optional()
         .default("quantity"),
-      allowedUnitId: optionalUuid("Selecciona una unidad."),
+      allowedUnitId: z.preprocess(normalizeOptionalValue, z.union([
+        z.string().uuid(),
+        z.string().regex(/^commercial:[^\x00-\x1f\x7f]{1,120}$/u, "Selecciona una unidad."),
+      ]).optional()),
       quantity: optionalPositiveNumber("Ingresa una cantidad válida.", 10000),
       requestedAmountBs: optionalPositiveNumber(
         "Ingresa un importe válido.",

@@ -359,7 +359,7 @@ function ProductForm({
   const priceUnitId = qbSettings?.base_price_unit_id ?? baseUnitId;
   const configuredUnitIds = new Set([baseUnitId, inventoryUnitId, priceUnitId]);
   const availableQbUnits = qbUnits.filter(
-    (unit) => unit.is_active || configuredUnitIds.has(unit.id),
+    (unit) => (unit.is_active && !unit.code.startsWith("commercial_")) || configuredUnitIds.has(unit.id),
   );
 
   const confirmUnitChange: ChangeEventHandler<HTMLSelectElement> = (event) => {

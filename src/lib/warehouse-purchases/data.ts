@@ -30,6 +30,9 @@ export type WarehousePurchase = {
   sourceKind: string;
   allowedUnitId: string | null;
   commercialLabel: string | null;
+  documentedWeightValue?: number | null;
+  documentedWeightUnitSymbol?: string | null;
+  documentedWeightKilograms?: number | null;
 };
 
 export type WarehouseOperatingExpense = {
@@ -100,6 +103,7 @@ export async function getWarehousePurchases(date: string, role: UserRole) {
       baseUnitId: row.base_unit_id, baseUnitSymbol: row.base_unit_symbol, sourceKind: row.source_kind,
       allowedUnitId: row.allowed_unit_id, commercialLabel: row.source_kind === "commercial_unmeasured" ? row.source_label : null,
     }));
+    await attachDocumentedWeights(supabase,rows);
     return { catalog, rows, expenses: [] as WarehouseOperatingExpense[], error: null };
   }
 
@@ -120,7 +124,7 @@ export async function getWarehousePurchases(date: string, role: UserRole) {
     .limit(1000);
 
   if (error) return { catalog, rows: [] as WarehousePurchase[], expenses: [] as WarehouseOperatingExpense[], error: error.message };
-  const rows = ((data ?? []) as unknown as PurchaseRow[]).flatMap((row) => {
+  const rows: WarehousePurchase[] = ((data ?? []) as unknown as PurchaseRow[]).flatMap((row) => {
     const receipt = Array.isArray(row.receipt) ? row.receipt[0] : row.receipt;
     if (!receipt || receipt.receipt_date !== date || receipt.status === "anulado") return [];
     const product = Array.isArray(row.product) ? row.product[0] : row.product;
@@ -154,6 +158,7 @@ export async function getWarehousePurchases(date: string, role: UserRole) {
       commercialLabel: row.source_kind === "commercial_unmeasured" ? row.source_label : null,
     }];
   });
+  await attachDocumentedWeights(supabase,rows);
   const expensesResult = await supabase
     .from("qb_warehouse_operating_expenses")
     .select("id, client_key, expense_date, concept, amount, created_at, updated_at, created_by, updated_by")
@@ -176,4 +181,18 @@ export async function getWarehousePurchases(date: string, role: UserRole) {
     updatedBy: row.updated_by,
   }));
   return { catalog, rows, expenses, error: null };
+}
+
+async function attachDocumentedWeights(supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, rows: WarehousePurchase[]) {
+  if (!rows.length) return;
+  const {data,error} = await supabase.rpc("get_qb_purchase_documented_weights", {p_lines:rows.map(row => row.id)});
+  if(error) throw new Error("No se pudo consultar el peso documentado: " + error.message);
+  const weights = new Map<string,{weight_value:number|string;weight_unit_symbol:string;weight_kilograms:number|string}>(
+    (data ?? []).map((weight:{line_id:string;weight_value:number|string;weight_unit_symbol:string;weight_kilograms:number|string}) => [weight.line_id,weight]));
+  for(const row of rows) {
+    const weight=weights.get(row.id);
+    row.documentedWeightValue=weight ? Number(weight.weight_value) : null;
+    row.documentedWeightUnitSymbol=weight?.weight_unit_symbol ?? null;
+    row.documentedWeightKilograms=weight ? Number(weight.weight_kilograms) : null;
+  }
 }

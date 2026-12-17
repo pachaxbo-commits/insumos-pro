@@ -291,7 +291,13 @@ test("24 una solicitud inválida se detiene antes de invocar la RPC", () => {
   assert.equal(duplicate.success, false);
   const validationIndex = actionSource.indexOf("if (!parsed.success)");
   const rpcIndex = actionSource.indexOf(
-    '"create_qb17_internal_catalog_order_with_date"',
+    '"save_qb_internal_order_commercial"',
   );
   assert.ok(validationIndex > 0 && rpcIndex > validationIndex);
+});
+
+test("25 pending commercial labels are accepted without pretending to be persisted UUIDs", () => {
+  const form = registeredForm([ {...quantityLine(), allowedUnitId: "commercial:SACO"} ]);
+  assert.equal(parseInternalOrderFormData(form).success, true);
+  assert.equal(parseInternalOrderFormData(registeredForm([{...quantityLine(), allowedUnitId: "commercial:"}])).success, false);
 });

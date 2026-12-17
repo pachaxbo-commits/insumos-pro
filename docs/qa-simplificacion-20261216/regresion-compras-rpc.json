@@ -1,0 +1,47 @@
+{
+  "container": "supabase_db_qb-pr33-qa-147",
+  "unchangedFunctionCount": 164,
+  "originalPurchaseContracts": {
+    "update_qb_warehouse_purchase_draft(uuid,timestamp with time zone,numeric,numeric,uuid,text,uuid,numeric,text,text,numeric,uuid)": {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "16384",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "result": "uuid",
+      "definer": true
+    },
+    "rectify_qb_confirmed_warehouse_purchase(uuid,timestamp with time zone,uuid,numeric,numeric,uuid,text,uuid,numeric,text,text,numeric,uuid,text,uuid)": {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "16384",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "result": "jsonb",
+      "definer": true
+    },
+    "create_qb_warehouse_purchase_draft(date,uuid,uuid,text,uuid,uuid,text,numeric,uuid,text,numeric,numeric,numeric,numeric,uuid,numeric,text,text,text,jsonb)": {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "16384",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "result": "uuid",
+      "definer": true
+    }
+  },
+  "qaBalancesBeforeAndAfter": {
+    "lots": 14,
+    "stock": 225,
+    "audits": 95,
+    "products": 27,
+    "receipts": 5,
+    "movements": 16,
+    "purchases": 25,
+    "remaining": 225,
+    "lines_hash": "7f4ee2914034d8082b3240b877f609b7",
+    "consumptions": 2
+  },
+  "idempotentMigration": true,
+  "fullRpcTestsPassed": true
+}

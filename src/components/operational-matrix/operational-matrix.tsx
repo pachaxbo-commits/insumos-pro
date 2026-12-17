@@ -363,6 +363,8 @@ function aggregateLines(lines: MatrixLine[]): MatrixLine {
     preparedQuantity: sumLines(lines, "preparedQuantity"),
     preparedBaseQuantity: sumLines(lines, "preparedBaseQuantity"),
     preparationCheck: lines.every((line) => line.preparationCheck),
+    previousPurchaseEstimate: lines.every(line=>line.sourceLabel===first.sourceLabel && line.previousPurchaseEstimate?.date && line.previousPurchaseEstimate.date===first.previousPurchaseEstimate?.date)
+      ? {quantity:lines.reduce((sum,line)=>sum+(line.previousPurchaseEstimate?.quantity ?? 0),0),date:first.previousPurchaseEstimate!.date} : null,
     preparationActualWeightKg: sumNullable(lines, "preparationActualWeightKg"),
     preparationActualWeightValue: lines.every((line) => line.preparationActualWeightUnitId === first.preparationActualWeightUnitId)
       ? sumNullable(lines, "preparationActualWeightValue") : null,
@@ -2710,6 +2712,7 @@ function DesktopOrderCells(props: CellProps) {
             }
             onBlur={onSavePreparation}
           />
+          {line.physicalMeasurementRequired && line.previousPurchaseEstimate && line.preparationActualWeightKg===null ? <p className="mt-1 max-w-52 whitespace-normal text-xs text-slate-600">Medición de compra del {line.previousPurchaseEstimate.date}: aproximadamente {formatQuantity(line.previousPurchaseEstimate.quantity)} {line.baseUnitSymbol}. Es una orientación; registra lo preparado.</p> : null}
         </td>
         <td style={cellStyle} className={cellClass}>
           {line.requestedNote ? (

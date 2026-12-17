@@ -521,7 +521,7 @@ export function QbParametrizationPanel({
         </div>
         <div className="rounded-2xl border border-white/60 bg-white/70 p-4 shadow-sm">
           <p className="text-sm text-muted-foreground">Unidades universales</p>
-          <p className="mt-2 font-heading text-3xl font-semibold">{qbUnits.length}</p>
+          <p className="mt-2 font-heading text-3xl font-semibold">{qbUnits.filter(unit=>dimensionsById.get(unit.dimension_id)?.code!=="comercial").length}</p>
         </div>
         <div className="rounded-2xl border border-white/60 bg-white/70 p-4 shadow-sm">
           <p className="text-sm text-muted-foreground">Presentaciones</p>
@@ -538,7 +538,7 @@ export function QbParametrizationPanel({
         <h3 className="text-lg font-semibold">Equivalencias generales</h3>
         <p className="text-sm text-slate-600">Una equivalencia solo aplica entre unidades de la misma dimensión. CAJA y SACO dependen del producto.</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {generalUnits.filter(u => u.is_active && matches(u.name,u.symbol,u.code)).map(unit => {
+          {generalUnits.filter(u => u.is_active && dimensionsById.get(u.dimension_id)?.code !== "comercial" && matches(u.name,u.symbol,u.code)).map(unit => {
             const base = generalUnits.find(u => u.dimension_id === unit.dimension_id && u.is_base);
             const factor = base && base.conversion_factor_to_base > 0 ? unit.conversion_factor_to_base / base.conversion_factor_to_base : null;
             return <div key={unit.id} className="rounded border p-3 text-base"><b>{unit.name}</b><p>{factor !== null ? `1 ${unit.symbol} = ${new Intl.NumberFormat("es-BO", { maximumFractionDigits: 9 }).format(factor)} ${base?.symbol}` : "Falta una unidad base válida"}</p></div>;

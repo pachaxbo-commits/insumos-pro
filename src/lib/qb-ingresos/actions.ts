@@ -1,6 +1,6 @@
 "use server";
 
-import { hasPurchaseCostPrecision, purchaseTotal, referenceCostForUnit, roundPurchaseFactor } from "@/lib/warehouse-purchases/model";
+import { hasPurchaseCostPrecision, measuredPurchaseReference, purchaseTotal, referenceCostForUnit, roundPurchaseFactor } from "@/lib/warehouse-purchases/model";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -106,6 +106,10 @@ const createReceiptSchema = z.object({
   reference_unit_id: z.preprocess((value) => value === "" || value == null ? null : value, z.uuid().nullable()),
   reference_price: optionalNonNegativeNumber,
   reference_price_origin: z.preprocess((value) => value === "" || value == null ? null : value, z.enum(["manual", "calculated"]).nullable()),
+  effective_quantity: z.preprocess(value => value === "" || value == null ? null : value, z.coerce.number().finite().positive().max(999999999).nullable()),
+  effective_unit_id: optionalUuid,
+  observed_weight_value: z.preprocess(value => value === "" || value == null ? null : value, z.coerce.number().finite().positive().max(999999999).nullable()),
+  observed_weight_unit_id: optionalUuid,
   warehouse_purchase: z.preprocess((value) => value === "true" || value === true, z.boolean()),
 }).superRefine((value, context) => {
   const selectedCount = Number(Boolean(value.allowed_unit_id)) + Number(Boolean(value.purchase_unit_id)) + Number(Boolean(value.commercial_label));
@@ -283,6 +287,15 @@ export async function createQbMerchandiseReceiptAction(
   }
   if (input.reference_price_origin === "manual" && input.reference_price === null) {
     return { success: false, message: "Escribe el precio referencial manual." };
+  }
+  if ((input.effective_quantity === null) !== (input.effective_unit_id === null)) {
+    return { success: false, message: "Completa cantidad y unidad física recibida." };
+  }
+  if ((input.observed_weight_value === null) !== (input.observed_weight_unit_id === null)) {
+    return { success: false, message: "Completa el peso adicional y su unidad." };
+  }
+  if (!input.warehouse_purchase && input.effective_quantity !== null) {
+    return { success: false, message: "La medición directa se registra desde la Hoja de Compras." };
   }
   const [productResult, settingsResult, allowedUnitResult] = await Promise.all([
     access.supabase
@@ -579,7 +592,21 @@ export async function createQbMerchandiseReceiptAction(
     : roundMoney((input.unit_cost ?? 0) * input.source_quantity);
   let referencePriceToSave = input.reference_price;
   let referenceOriginToSave = input.reference_price === null ? null : "manual";
-  if (input.reference_price_origin === "calculated") {
+  if (input.effective_quantity !== null) {
+    const { data: measuredUnit, error: measuredError } = await access.supabase.from("qb_units")
+      .select("id,dimension_id,conversion_factor_to_base,is_active").eq("id",input.effective_unit_id!).maybeSingle();
+    if (measuredError || !measuredUnit?.is_active || measuredUnit.dimension_id !== baseUnit.dimension_id || Number(measuredUnit.conversion_factor_to_base) <= 0 || dimensionCode === "legacy_dump") {
+      return { success: false, message: "La medición debe usar una unidad física activa y compatible con el inventario." };
+    }
+    if (input.reference_price_origin === "calculated") {
+      if (!referenceUnit || input.unit_cost === null) return { success: false, message: "Falta costo o unidad referencial." };
+      referencePriceToSave = measuredPurchaseReference(String(input.unit_cost),String(input.source_quantity),String(input.effective_quantity),
+        {dimensionId:measuredUnit.dimension_id,factorToBase:Number(measuredUnit.conversion_factor_to_base)},
+        {dimensionId:referenceUnit.dimension_id,factorToBase:Number(referenceUnit.conversion_factor_to_base)},
+        {dimensionId:baseUnit.dimension_id,factorToBase:Number(baseUnit.conversion_factor_to_base)});
+      referenceOriginToSave = "calculated";
+    }
+  } else if (input.reference_price_origin === "calculated") {
     const target = referenceUnit as QbUnitRow | null;
     if (!target || sourceKind === "commercial_unmeasured" || conversionFactorToBase <= 0 ||
       dimensionCode === "legacy_dump" || input.unit_cost === null || referenceSourceFactor === null) {
@@ -617,7 +644,7 @@ export async function createQbMerchandiseReceiptAction(
   }
 
   if (input.warehouse_purchase) {
-    const { error } = await access.supabase.rpc("create_qb_warehouse_purchase_draft", {
+    const purchase = {
       p_receipt_date: input.receipt_date,
       p_product_id: input.product_id,
       p_allowed_unit_id: allowedUnit?.id ?? null,
@@ -638,7 +665,13 @@ export async function createQbMerchandiseReceiptAction(
       p_notes: input.notes,
       p_dimension_code: dimensionCode,
       p_snapshot: snapshotPayload,
-    });
+    };
+    const { error } = input.effective_quantity !== null || input.observed_weight_value !== null
+      ? await access.supabase.rpc("create_qb_measured_warehouse_purchase_draft", {
+          p_purchase: { ...purchase, p_observed_weight_value: input.observed_weight_value, p_observed_weight_unit_id: input.observed_weight_unit_id }, p_effective_quantity: input.effective_quantity, p_effective_unit_id: input.effective_unit_id,
+        })
+      : await access.supabase.rpc("create_qb_warehouse_purchase_draft", purchase);
+
     if (error) return { success: false, message: error.message };
     revalidateQbIngresos();
     return { success: true, message: "Compra guardada como borrador. El total comercial quedó registrado; ahora puedes ingresar la cantidad física realmente recibida en Cargar stock. El stock cambiará al confirmar el ingreso." };

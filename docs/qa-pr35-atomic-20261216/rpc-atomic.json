@@ -1,0 +1,16 @@
+{
+  "migrationIdempotent": true,
+  "failedValidationRollsBack": true,
+  "exceptionRollsBack": true,
+  "directEnsureDenied": true,
+  "twoAuthenticatedUsersOneMapping": true,
+  "lostResponseReplayNoDuplicate": true,
+  "disabledUnitPreserved": true,
+  "configuredWeightPreserved": true,
+  "fixedPresentationUnchanged": true,
+  "staleEditRollsBack": true,
+  "successfulEdit": true,
+  "successfulPreparedEdit": true,
+  "anonymousDenied": true,
+  "stockUnchanged": true
+}
