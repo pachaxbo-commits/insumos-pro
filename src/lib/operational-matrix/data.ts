@@ -112,6 +112,10 @@ export async function getOperationalMatrixData(
 
   const itemRows = itemsResult.data ?? [];
   const itemIds = itemRows.map((item) => String(item.id));
+  const physicalBases= itemIds.length ? await supabase.rpc("get_qb_matrix_physical_bases",{p_items:itemIds}) : {data:[],error:null};
+  if(physicalBases.error)throw new Error("No se pudo comprobar la unidad física del pedido.");
+  const physicalByItem=new Map<string,{unit_id:string;quantity:number|null}>((physicalBases.data??[]).map((row:{order_item_id:string;unit_id:string;quantity:number|null})=>[row.order_item_id,row]));
+
   const preparationIds = (preparationsResult.data ?? []).map((item) =>
     String(item.id),
   );
@@ -340,10 +344,10 @@ export async function getOperationalMatrixData(
     const deliveredBy = Array.isArray(deliveredByValue)
       ? deliveredByValue[0]
       : deliveredByValue;
-    const controlsActualWeight = Boolean(
-      (product as { controls_actual_weight?: unknown } | null)
-        ?.controls_actual_weight,
-    );
+    const physicalBasis=physicalByItem.get(String(item.id));
+    const controlsActualWeight = physicalBasis
+      ? dimensionsById.get(String(units.get(physicalBasis.unit_id)?.dimension_id)) === "peso"
+      : Boolean((product as { controls_actual_weight?: unknown } | null)?.controls_actual_weight);
     const productSetting = productSettings.get(String(item.product_id));
     const priceSetting = productSetting && "base_price_unit_id" in productSetting && "base_sale_price" in productSetting ? productSetting : null;
     const priceUnit = priceSetting?.base_price_unit_id
@@ -460,7 +464,7 @@ export async function getOperationalMatrixData(
       productName: String(
         (product as { name?: unknown } | null)?.name ?? "Producto",
       ),
-      stockCurrent: numberOr(
+      stockCurrent: physicalBasis ? Number(physicalBasis.quantity??0) : numberOr(
         (product as { stock_current?: unknown } | null)?.stock_current,
       ),
       productColor:
@@ -479,8 +483,8 @@ export async function getOperationalMatrixData(
         ? quantityUnitOptions(item, unitsResult.data ?? [], presentationsResult.data ?? [], physicalDimensionIds)
         : [{ id: "original", label: String(item.source_label), sourceQuantity: 1 }],
       baseUnitId: String(item.base_unit_id),
-      inventoryBaseUnitId: legacyKgInventory && physicalKg && physicalKg.id === item.base_unit_id
-        ? physicalKg.id : inventoryId || null,
+      inventoryBaseUnitId: physicalBasis?.unit_id ?? (legacyKgInventory && physicalKg && physicalKg.id === item.base_unit_id
+        ? physicalKg.id : inventoryId || null),
       historicalOptions,
       incompatibilityReason: compatibility.reason,
       incompatibilitySolution: compatibility.solutionHint,

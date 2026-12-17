@@ -11,6 +11,7 @@ import {
 } from "@/lib/qb-receipts/actions";
 import {
   calculateReceiptLine,
+  receiptReferenceAmounts,
   isUnconfirmedDefaultReceiptCost,
   sumReceiptAmounts,
 } from "@/lib/qb-receipts/line-pricing";
@@ -78,6 +79,7 @@ function linePreview(line: QbReceiptLine, draft: Draft, issuedSnapshot = false) 
     };
   }
   if (issuedSnapshot) return null;
+  if (isUnconfirmedDefaultReceiptCost({cost:draft.cost,costTouched:Boolean(draft.costTouched),costBaseUnitSnapshot:line.costBaseUnitSnapshot,suggestedCostBaseUnit:line.suggestedCostBaseUnit})) return null;
   const costValue = draft.cost;
   if (costValue.trim() === "") return null;
   try {
@@ -197,6 +199,7 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div><h3 className="font-semibold">{receipt.customerName} · {receipt.number}</h3>
           <p className="text-xs text-muted-foreground">Cantidad real entregada y precio por producto</p></div>
+        <button type="button" className="rounded border px-2 py-1 text-xs text-emerald-800" disabled={!receipt.lines.length} onClick={()=>setCalculationLine(receipt.lines[0]??null)}>Ver cálculos</button>
         <label className="text-xs">Pedido
           <select className="ml-2 h-8 rounded border bg-white px-2" value={viewOrder}
             onChange={(event) => setViewOrder(event.target.value)}>
@@ -237,15 +240,7 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                         const draft = drafts[line.id] ?? initialDraft(line, editable);
                         const preview = linePreview(line, draft, !editable);
                         const unitSale = preview?.unitSale ?? (!editable ? line.finalUnitPrice : null);
-                        const calculatedSalePerArroba = preview && line.deliveredBaseQuantity > 0 && line.arrobaFactor !== null
-                          ? Number(new Decimal(preview.saleTotal).div(line.deliveredBaseQuantity).times(line.arrobaFactor).toFixed(8))
-                          : !editable ? line.salePricePerArroba : null;
-                        const arrobaDisplay = calculatedSalePerArroba;
-                        const costPerArroba = preview?.costBaseUnit !== null && preview?.costBaseUnit !== undefined && line.costArrobaFactor !== null
-                          ? Number((Number(preview.costBaseUnit) * line.costArrobaFactor).toFixed(2))
-                          : !editable && line.costBaseUnitSnapshot !== null && line.costArrobaFactor !== null
-                            ? Number((Number(line.costBaseUnitSnapshot) * line.costArrobaFactor).toFixed(2))
-                            : null;
+                        const {costPerArroba,salePerArroba:arrobaDisplay}=receiptReferenceAmounts(line,preview);
                         const input = (field: Exclude<keyof Draft, "costTouched">, width = "w-16") =>
                           <input aria-label={`${field} ${line.productName}`} type={field === "notes" ? "text" : "number"}
                             min={field === "notes" ? undefined : 0} step={field === "notes" ? undefined : "any"}
@@ -256,7 +251,7 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                         return <tr key={line.id} className="border-t align-middle">
                           <td className="px-2 py-1.5">{index + 1}</td>
                           <td className="px-2 py-1.5">{line.productCode ?? "—"}</td>
-                          <td className="max-w-48 px-2 py-1.5 font-medium">{line.productName}<button type="button" className="mt-1 block text-xs font-normal text-emerald-800 underline" onClick={() => setCalculationLine(line)}>Ver cálculo</button></td>
+                          <td className="max-w-48 px-2 py-1.5 font-medium">{line.productName}</td>
                           <td className="px-2 py-1.5">{line.baseUnitSymbol}</td>
                           <td className="whitespace-nowrap px-2 py-1.5 text-right">{commercialQuantity(line)}</td>
                           <td className="whitespace-nowrap px-2 py-1.5">{actualWeight(line)}{line.actualWeightKilograms == null && line.deliveredWeightKilograms != null ? <span className="block text-xs text-slate-500">Equivalente entregado: {qty(line.deliveredWeightKilograms)} KG · sin nuevo pesaje</span> : null}</td>
@@ -325,8 +320,8 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
                           <td className="px-2 py-1.5 text-right font-semibold">{money(unitSale)} {unitSale !== null && line.inputMode !== "amount_bs" ? "Bs/" + (line.commercialTariffUnitSnapshot ?? line.baseUnitSymbol) : null}</td>
                           <td className="px-2 py-1.5 text-right font-mono text-slate-600">
                             {arrobaDisplay !== null ? money(arrobaDisplay) : line.arrobaReferenceIssue ?? "Indica el costo para calcular la venta"}
-                            {line.currentSalePricePerArroba !== null && calculatedSalePerArroba !== null &&
-                              line.currentSalePricePerArroba !== calculatedSalePerArroba
+                            {line.currentSalePricePerArroba !== null && arrobaDisplay !== null &&
+                              line.currentSalePricePerArroba !== arrobaDisplay
                               ? <span className="block font-sans text-xs text-slate-500">
                                   Tarifa general configurada: {money(line.currentSalePricePerArroba)} Bs/@
                                 </span>
@@ -396,6 +391,7 @@ function AdminReceiptLineWorkspace({ receipt, relatedReceipts, emitAction, emitP
         Utilidad {money(monthlyAmounts.profitTotal)} Bs<br />Margen {money(monthlyAmounts.marginPercent)}%</div>
     </aside>}
     {calculationLine && <CalculationDialog key={calculationLine.id} line={calculationLine}
+      lines={receipt.lines} onSelect={setCalculationLine}
       draft={drafts[calculationLine.id] ?? initialDraft(calculationLine, editable)} issued={!editable}
       onClose={() => setCalculationLine(null)} />}
     {overridingFifoLine && (
@@ -511,19 +507,20 @@ function OverrideFifoModal({
 }
 
 
-function CalculationDialog({ line, draft, issued, onClose }: {
-  line: QbReceiptLine; draft: Draft; issued: boolean; onClose: () => void;
+function CalculationDialog({ line, draft, issued, onClose, lines, onSelect }: {
+  line: QbReceiptLine; lines: QbReceiptLine[]; onSelect: (line: QbReceiptLine) => void;
+  draft: Draft; issued: boolean; onClose: () => void;
 }) {
   const [simulation, setSimulation] = useState(false);
   const [local, setLocal] = useState<Draft>({ ...draft });
   const result = linePreview(line, simulation ? local : draft, issued && !simulation);
   const factors = simulation ? local : draft;
   const quantity = line.deliveredBaseQuantity;
-  const rateUnit = line.commercialTariffUnitSnapshot ?? line.baseUnitSymbol;
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-      <DialogTitle>Ver cálculo · {line.productName}</DialogTitle>
+      <DialogTitle>Ver cálculos</DialogTitle>
       <DialogDescription>{issued ? "Valores históricos del recibo emitido." : "Vista previa del borrador."} La simulación se descarta al cerrar.</DialogDescription>
+      <label className="grid gap-1 text-sm">Producto<select className="rounded border p-2" value={line.id} onChange={event=>onSelect(lines.find(item=>item.id===event.target.value)!)}>{lines.map(item=><option key={item.id} value={item.id}>{item.productName} · {item.orderReference}</option>)}</select></label>
       <div className="space-y-3 text-sm">
         <p>Origen del costo: {line.costSource ?? "Pendiente"}. {line.fifoLotsSummary}</p>
         <p>Entrega: {qty(quantity)} {line.baseUnitSymbol}. Comercial: {commercialQuantity(line)}.</p>
@@ -533,15 +530,26 @@ function CalculationDialog({ line, draft, issued, onClose }: {
           {([['cost','Costo por unidad física'],['distance','Distancia %'],['exigency','Exigencia %'],['weather','Clima %'],['extraordinary','Extraordinario %']] as const).map(([field,label]) => <label key={field}>{label}<input type="number" min="0" step="any" value={local[field]} className="mt-1 w-full rounded border bg-white p-2 text-base" onChange={event => setLocal({...local,[field]:event.target.value})} /></label>)}
           <p className="col-span-2">Simulación temporal: no cambia costos FIFO, tarifas ni este recibo.</p>
         </div>}
-        {result ? <div className="space-y-2 rounded bg-slate-50 p-3 tabular-nums">
-          <p>Costo: {qty(quantity)} {line.baseUnitSymbol} × {money(result.costBaseUnit)} Bs/{line.baseUnitSymbol} = {money(result.costTotal)} Bs</p>
-          <p>Factores: {factors.distance}% + {factors.exigency}% + {factors.weather}% + {factors.extraordinary}% = {result.factorTotalPct}%</p>
-          {line.inputMode === 'amount_bs' ? <p>Venta fija solicitada: {money(result.saleTotal)} Bs</p> : line.commercialTariffUnitSnapshot ? <p>Tarifa comercial: {money(line.basePriceUsed)} × (1 + {result.factorTotalPct}/100) = {money(result.unitSale)} Bs/{rateUnit}<br />Venta: {qty(line.commercialQuantitySnapshot)} × {money(result.unitSale)} = {money(result.saleTotal)} Bs</p> : <p>Tarifa: {money(result.costBaseUnit)} × (1 + {result.factorTotalPct}/100) = {money(result.unitSale)} Bs/{rateUnit}<br />Venta: {qty(quantity)} × {money(result.unitSale)} = {money(result.saleTotal)} Bs</p>}
-          <p>Utilidad: {money(result.saleTotal)} − {money(result.costTotal)} = {money(result.profitTotal)} Bs</p>
-          {line.costArrobaFactor != null ? <p>Costo por ARROBA: {money(result.costBaseUnit)} × {qty(line.costArrobaFactor)} = {money(new Decimal(result.costBaseUnit).times(line.costArrobaFactor).toString())} Bs/@</p> : <p>Sin costo por ARROBA: la unidad del costo no tiene equivalencia de masa validada. Un peso documentado no convierte un costo por UNIDAD en costo por KG.</p>}
-        </div> : <p>Falta un costo verificable o un snapshot completo; no se inventa un total.</p>}
-        {line.previousSalePrice != null && <p>Última venta al cliente: {money(line.previousSalePrice)} Bs/{line.previousSaleUnitSymbol} · {line.previousSaleReceiptNumber}. Solo referencia.</p>}
+        {result ? <CalculationBreakdown line={line} result={result} factors={factors} /> : <p>Completa los importes pendientes del recibo para consultar sus cálculos.</p>}
       </div>
     </DialogContent>
   </Dialog>;
+}
+
+function CalculationBreakdown({line,result,factors}:{line:QbReceiptLine;result:NonNullable<ReturnType<typeof linePreview>>;factors:Draft}){
+ const q=line.deliveredBaseQuantity,unit=line.baseUnitSymbol;
+ const reference=receiptReferenceAmounts(line,result);
+ const entry=(title:string,purpose:string,formula:string,values:string)=><section className="rounded border bg-slate-50 p-3"><h3 className="font-semibold">{title}</h3><p className="text-xs text-slate-600">{purpose}</p><p className="mt-1 text-xs">{formula}</p><p className="font-medium tabular-nums">{values}</p></section>;
+ return <div className="grid gap-2 sm:grid-cols-2">
+ {entry("Costo unitario","Costo aplicado a la cantidad física entregada; conserva su origen FIFO o manual.","Costo total ÷ cantidad física",`${money(result.costTotal)} ÷ ${qty(q)} = ${money(result.costBaseUnit)} Bs/${unit}`)}
+ {entry("Costo referencial por arroba","Equivalente informativo de esta entrega, sin modificar FIFO.","Costo total ÷ cantidad física × factor por arroba",reference.costPerArroba===null?"Sin equivalencia comercial verificable":line.commercialArrobaQuantity?`${money(result.costTotal)} ÷ ${qty(line.commercialArrobaQuantity)} ARROBA = ${money(reference.costPerArroba)} Bs/@`:`${money(result.costTotal)} ÷ ${qty(q)} × ${qty(line.costArrobaFactor)} = ${money(reference.costPerArroba)} Bs/@`)}
+ {entry("Precio referencial por arroba","Equivalente de la venta de esta misma cantidad entregada.","Venta total ÷ cantidad física × factor por arroba",reference.salePerArroba===null?"Sin equivalencia comercial verificable":line.commercialArrobaQuantity?`${money(result.saleTotal)} ÷ ${qty(line.commercialArrobaQuantity)} ARROBA = ${money(reference.salePerArroba)} Bs/@`:`${money(result.saleTotal)} ÷ ${qty(q)} × ${qty(line.arrobaFactor)} = ${money(reference.salePerArroba)} Bs/@`)}
+ {([['distance','Distancia'],['exigency','Exigencia'],['weather','Clima'],['extraordinary','Extraordinarios']] as const).map(([key,title])=><div key={key}>{entry(`Factor de ${title.toLowerCase()}`,"Porcentaje aplicado según el recibo, sin cambiar la tarifa maestra.","Porcentaje registrado",`${factors[key]}%`)}</div>)}
+ {entry("Factores y factor total","Distancia, exigencia, clima y extraordinarios aplicados a esta línea.","Distancia + exigencia + clima + extraordinarios",`${factors.distance}% + ${factors.exigency}% + ${factors.weather}% + ${factors.extraordinary}% = ${qty(Number(result.factorTotalPct))}%`)}
+ {entry("Tarifa de venta","Tarifa comercial aprobada o costo con factores; los pedidos por Bs conservan su importe fijo.",line.commercialTariffUnitSnapshot?"Tarifa aprobada × (1 + factor total / 100)":"Costo unitario × (1 + factor total / 100)",line.inputMode==="amount_bs"?`Venta fija: Bs ${money(result.saleTotal)}`:`${money(line.commercialTariffUnitSnapshot?line.basePriceUsed:result.costBaseUnit)} × (1 + ${qty(Number(result.factorTotalPct))}/100) = ${money(result.unitSale)} Bs/${line.commercialTariffUnitSnapshot??unit}`)}
+ {entry("Costo total","Costo correspondiente a la cantidad efectivamente entregada.","Cantidad física × costo unitario",`${qty(q)} × ${money(result.costBaseUnit)} = Bs ${money(result.costTotal)}`)}
+ {entry("Venta total","Importe del recibo; respeta tarifas comerciales y ventas fijas.","Cantidad facturada × tarifa de venta",`${qty(line.commercialTariffUnitSnapshot?line.commercialQuantitySnapshot:q)} × ${money(result.unitSale)} = Bs ${money(result.saleTotal)}`)}
+ {entry("Utilidad unitaria","Utilidad por unidad física entregada.","(Venta total − costo total) ÷ cantidad física",`(${money(result.saleTotal)} − ${money(result.costTotal)}) ÷ ${qty(q)} = Bs ${money(result.unitProfit)}/${unit}`)}
+ {entry("Utilidad total","Diferencia total entre venta y costo.","Venta total − costo total",`${money(result.saleTotal)} − ${money(result.costTotal)} = Bs ${money(result.profitTotal)}`)}
+ </div>;
 }

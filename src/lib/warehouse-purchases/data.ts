@@ -30,6 +30,9 @@ export type WarehousePurchase = {
   sourceKind: string;
   allowedUnitId: string | null;
   commercialLabel: string | null;
+  physicalInventoryUnitId?: string | null;
+  physicalInputQuantity?: number | null;
+  physicalInputUnitId?: string | null;
   documentedWeightValue?: number | null;
   documentedWeightUnitSymbol?: string | null;
   documentedWeightKilograms?: number | null;
@@ -185,6 +188,10 @@ export async function getWarehousePurchases(date: string, role: UserRole) {
 
 async function attachDocumentedWeights(supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, rows: WarehousePurchase[]) {
   if (!rows.length) return;
+  const physical=await supabase.rpc("get_qb_physical_purchase_inputs",{p_lines:rows.map(row=>row.id)});
+  if(physical.error)throw new Error("No se pudo consultar la unidad física de la compra: "+physical.error.message);
+  for(const input of physical.data??[]){const row=rows.find(r=>r.id===input.line_id);if(row){row.physicalInventoryUnitId=input.physical_inventory_unit_id;row.physicalInputQuantity=Number(input.actual_quantity);row.physicalInputUnitId=input.actual_unit_id;}}
+
   const {data,error} = await supabase.rpc("get_qb_purchase_documented_weights", {p_lines:rows.map(row => row.id)});
   if(error) throw new Error("No se pudo consultar el peso documentado: " + error.message);
   const weights = new Map<string,{weight_value:number|string;weight_unit_symbol:string;weight_kilograms:number|string}>(

@@ -249,15 +249,17 @@ export async function getInternalOrderCreationData(
   }
 
   const observations=await getCommercialPurchaseObservations(catalog.products.map(product=>product.id));
+  const physicalOptions=await supabase.rpc("get_qb_physical_order_options");
+  const physicalOrderOptions=(physicalOptions.data??[]) as Array<{product_id:string;allowed_unit_id:string;label:string;physical_inventory_unit_id:string;unit_symbol:string}>;
+  if(physicalOptions.error)throw new Error("No se pudieron cargar las unidades físicas de pedido: "+physicalOptions.error.message);
+
   return {
     products: catalog.products
       .map((product) => ({
         ...product,
         amountBsAvailable: role === "administrador" && product.amountBsAvailable,
         commercialLabels: observations.filter(item=>item.productId===product.id).map(item=>item.label),
-        allowedUnits: product.allowedUnits.filter(
-          (unit) => !/^bs\.?$/i.test(unit.label.trim()),
-        ),
+        allowedUnits: [...product.allowedUnits.filter(unit=>!/^bs\.?$/i.test(unit.label.trim())),...physicalOrderOptions.filter(option=>option.product_id===product.id && !product.allowedUnits.some(unit=>unit.id===option.allowed_unit_id)).map(option=>({id:option.allowed_unit_id,label:product.allowedUnits.some(u=>u.label.trim().toUpperCase()===option.label.trim().toUpperCase()) ? `${option.label} (${option.unit_symbol})` : option.label,kind:"universal_unit" as const,minQuantity:0.001,quantityStep:0.001,isDefault:false,sortOrder:999}))],
       }))
       .filter((product) => product.allowedUnits.length > 0),
     customers: customersResult.error
