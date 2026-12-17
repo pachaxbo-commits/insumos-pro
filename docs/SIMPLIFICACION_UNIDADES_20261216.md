@@ -1,6 +1,6 @@
 # Simplificación de unidades: auditoría y resultado
 
-Se conserva PR #34 (`f59db03fe47d76bddc2fc0d0c13d7dd3bde1b313`) y se amplía únicamente la rama de PR #35, dependiente de #34. No hubo consultas, escrituras, migraciones ni despliegues en Production. El inventario real de PIMENTÓN en UNIDAD se toma de la indicación del usuario; QA utiliza productos sintéticos separados con base KG y UNIDAD.
+Se conserva PR #34 (`f59db03fe47d76bddc2fc0d0c13d7dd3bde1b313`) y se amplía únicamente la rama de PR #35, dependiente de #34. Durante la implementación no hubo escrituras, migraciones ni despliegues en Production. El cierre posterior obtuvo exclusivamente un baseline de lectura, documentado en `docs/PUBLICACION_CONTROLADA_PR34_PR35.md`. El inventario real de PIMENTÓN en UNIDAD se toma de la indicación del usuario; QA utiliza productos sintéticos separados con base KG y UNIDAD.
 
 ## Auditoría previa
 
@@ -32,7 +32,7 @@ Se conserva PR #34 (`f59db03fe47d76bddc2fc0d0c13d7dd3bde1b313`) y se amplía ún
 - Las etiquetas generadas no pueden renombrarse ni convertirse en una equivalencia física global; un trigger protege su identidad y factor. Las presentaciones fijas aprobadas siguen administrándose por producto.
 - Las opciones se vinculan por producto/contexto. No se duplican productos ni se crea una tarifa comercial. Unidades o presentaciones deshabilitadas no se reactivan automáticamente.
 - Al elegir por primera vez una etiqueta variable para un producto cuya base ya es masa canónica, se activa internamente `controls_actual_weight` para reutilizar el camino existente de medición diferida. El registro es auditado. No se cambia ninguna unidad de inventario ni snapshot histórico.
-- El registro de etiqueta y habilitación se realiza al elegir la unidad; crear el pedido sigue requiriendo su envío normal. Elegir una unidad no mueve stock ni crea lotes.
+- La selección de una unidad nueva es local al formulario. La etiqueta y la habilitación se consolidan únicamente en la transacción de un pedido guardado; cancelar o fallar el guardado no deja cambios permanentes. Véase `docs/CIERRE_PR35_MEMORIA_ATOMICA.md`.
 - Una equivalencia fija existente tiene prioridad al resolver la etiqueta. Una observación histórica no crea ni edita una presentación fija.
 - La confirmación calculada exige snapshot coherente, unidad física activa, factor aprobado y compatibilidad del motor. Una etiqueta comercial nunca puede configurarse como base de inventario; hay validación en servidor y se oculta de esos selectores físicos.
 - El peso documental no alimenta FIFO ni una disponibilidad secundaria. Se conserva en pantalla, auditoría y Excel.

@@ -1,0 +1,690 @@
+{
+  "project": "tekfwbhvqtojpfqusosg",
+  "capturedAt": "2026-12-17T04:02:15.961Z",
+  "contracts": [
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+      "definitionMd5": "ecfce209fdbb6d2c7a07679e06dd1351",
+      "name": "admin_update_qb_internal_order_after_preparation(uuid,timestamp with time zone,date,text,text,jsonb,text)"
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+      "definitionMd5": "e01519d473b09067e418cc17a9c96fe7",
+      "name": "admin_update_qb_internal_order(uuid,timestamp with time zone,text,date,jsonb)"
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "definitionMd5": "74c569d3205429579349a8d47bff2258",
+      "name": "confirm_qb_warehouse_purchase_draft(uuid)"
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+      "definitionMd5": "7b3c0c7ee11b6f1e986887effb508dd7",
+      "name": "create_qb17_internal_catalog_order_with_date(text,uuid,uuid,text,text,text,text,text,text,text,text,date,jsonb,text)"
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "definitionMd5": "ea0e0b124d0d0b8019cfc6f8a0299af0",
+      "name": "private.create_qb_internal_order_once(text,uuid,uuid,text,text,text,text,text,text,text,text,date,jsonb,text,text)"
+    },
+    {
+      "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "definitionMd5": "659eb905d863161a20b23a82d2fc5f87",
+      "name": "require_measured_warehouse_purchase_before_stock()"
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "definitionMd5": "e44833db8ab8a830b87e495574a2407f",
+      "name": "update_qb_warehouse_purchase_draft(uuid,timestamp with time zone,numeric,numeric,uuid,text,uuid,numeric,text,text,numeric,uuid)"
+    }
+  ],
+  "migrations": [
+    {
+      "name": "qb_local_empty_baseline",
+      "version": "20260712090100"
+    },
+    {
+      "name": "fase_12a_security",
+      "version": "20260712090200"
+    },
+    {
+      "name": "fase_12c_users_audit",
+      "version": "20260712090300"
+    },
+    {
+      "name": "fase_15e_customer_accounts",
+      "version": "20260712090400"
+    },
+    {
+      "name": "qb2_units_presentations",
+      "version": "20260712090500"
+    },
+    {
+      "name": "qb3_product_configuration",
+      "version": "20260712090600"
+    },
+    {
+      "name": "qb4_merchandise_receipts",
+      "version": "20260712090700"
+    },
+    {
+      "name": "qb5_customer_catalog_orders",
+      "version": "20260712090800"
+    },
+    {
+      "name": "qb6_order_preparation_delivery",
+      "version": "20260712090900"
+    },
+    {
+      "name": "qb7_accumulated_receipts",
+      "version": "20260712091000"
+    },
+    {
+      "name": "qb9_2_snapshot_actor_fix",
+      "version": "20260712091100"
+    },
+    {
+      "name": "qb9_3_grants_report_fix",
+      "version": "20260712091200"
+    },
+    {
+      "name": "qb9_4_baseline_product_access_fix",
+      "version": "20260712091300"
+    },
+    {
+      "name": "qb9_5_service_role_contract",
+      "version": "20260712091400"
+    },
+    {
+      "name": "qb10_guest_order_contract",
+      "version": "20260712091500"
+    },
+    {
+      "name": "qb11_guest_order_rpc",
+      "version": "20260712091600"
+    },
+    {
+      "name": "qb12_flexible_stock_availability",
+      "version": "20260712091700"
+    },
+    {
+      "name": "qb13_receipt_pending_prices",
+      "version": "20260712091800"
+    },
+    {
+      "name": "qb15_public_customer_registration",
+      "version": "20260712091900"
+    },
+    {
+      "name": "qb16_google_maps_locations",
+      "version": "20260712092000"
+    },
+    {
+      "name": "qb16_harden_customer_location_auth",
+      "version": "20260712092100"
+    },
+    {
+      "name": "qb_ops_internal_order_creation",
+      "version": "20260712092200"
+    },
+    {
+      "name": "qb17_amount_based_orders",
+      "version": "20260712092300"
+    },
+    {
+      "name": "qb17_operational_price_management",
+      "version": "20260712092400"
+    },
+    {
+      "name": "qb18_operational_onboarding_imports",
+      "version": "20260712092500"
+    },
+    {
+      "name": "receipt_base_price_management",
+      "version": "20260712092600"
+    },
+    {
+      "name": "classified_receipt_percentages",
+      "version": "20260712092700"
+    },
+    {
+      "name": "product_catalog_images",
+      "version": "20260712092800"
+    },
+    {
+      "name": "qb_orders_realtime_units_guard",
+      "version": "20260712092900"
+    },
+    {
+      "name": "qb_classification_admin_configuration",
+      "version": "20260712093000"
+    },
+    {
+      "name": "qb_pilot_stock_amount_contract",
+      "version": "20260712093100"
+    },
+    {
+      "name": "qb_receiving_presentation_sync",
+      "version": "20260718173000"
+    },
+    {
+      "name": "qb_operational_matrix_foundation",
+      "version": "20260723130000"
+    },
+    {
+      "name": "qb_operational_matrix_workflows",
+      "version": "20260723130100"
+    },
+    {
+      "name": "qb_receipt_additive_factors",
+      "version": "20260723130200"
+    },
+    {
+      "name": "qb_entregador_admin_role",
+      "version": "20260723210000"
+    },
+    {
+      "name": "qb_operational_guest_orders",
+      "version": "20260723210100"
+    },
+    {
+      "name": "qb_matrix_confirmation_idempotency",
+      "version": "20260723210200"
+    },
+    {
+      "name": "qb_excel_catalog_colors",
+      "version": "20260724090000"
+    },
+    {
+      "name": "qb_product_color_atomic_save",
+      "version": "20260724090100"
+    },
+    {
+      "name": "qb_legacy_three_column_flow",
+      "version": "20260724100000"
+    },
+    {
+      "name": "qb_matrix_actual_weight",
+      "version": "20260724110000"
+    },
+    {
+      "name": "qb_product_actual_weight_control",
+      "version": "20260724120000"
+    },
+    {
+      "name": "qb_basic_flow_reset_and_legacy_catalog",
+      "version": "20260724220000"
+    },
+    {
+      "name": "qb_live_preparation_delivery_flow",
+      "version": "20260725010000"
+    },
+    {
+      "name": "qb_admin_customer_management",
+      "version": "20260725010100"
+    },
+    {
+      "name": "qb_customer_safe_delete_contract",
+      "version": "20260725010200"
+    },
+    {
+      "name": "qb_legacy_repeatable_order_templates",
+      "version": "20260725010300"
+    },
+    {
+      "name": "qb_bs_as_quantity_unit",
+      "version": "20260725010400"
+    },
+    {
+      "name": "qb_delivery_can_complete_unreviewed_lines",
+      "version": "20260725010500"
+    },
+    {
+      "name": "qb_service_role_operational_read",
+      "version": "20260725010600"
+    },
+    {
+      "name": "qb_delivery_confirmation_current_version",
+      "version": "20260725010700"
+    },
+    {
+      "name": "qb_admin_force_delete_customer",
+      "version": "20260725010800"
+    },
+    {
+      "name": "qb_customer_delete_snapshot_compatibility",
+      "version": "20260725010900"
+    },
+    {
+      "name": "qb_remove_customer_delete_diagnostic",
+      "version": "20260725011000"
+    },
+    {
+      "name": "qb_receipt_delivery_truth_and_undo",
+      "version": "20260725011100"
+    },
+    {
+      "name": "qb_internal_order_delivery_date",
+      "version": "20260729010000"
+    },
+    {
+      "name": "qb_legacy_last_eight_order_templates",
+      "version": "20260729010100"
+    },
+    {
+      "name": "qb_custom_receipt_factors",
+      "version": "20260729010200"
+    },
+    {
+      "name": "qb_integer_receipt_factors",
+      "version": "20260729010300"
+    },
+    {
+      "name": "qb_admin_order_edit",
+      "version": "20260731010000"
+    },
+    {
+      "name": "qb_preparation_actual_weight_baseline",
+      "version": "20260804010000"
+    },
+    {
+      "name": "qb_actual_weight_unit_and_pricing",
+      "version": "20260812010000"
+    },
+    {
+      "name": "qb_fresh_product_actual_weight_defaults",
+      "version": "20260812010100"
+    },
+    {
+      "name": "qb_numbered_fresh_category_weight_fix",
+      "version": "20260812010200"
+    },
+    {
+      "name": "qb_product_weight_pricing_admin",
+      "version": "20260812010300"
+    },
+    {
+      "name": "qb_receipt_manual_tracking",
+      "version": "20260814010000"
+    },
+    {
+      "name": "qb_receipt_purchase_costs",
+      "version": "20260818010000"
+    },
+    {
+      "name": "qb_receipt_actual_weight_unit_contract",
+      "version": "20260819010000"
+    },
+    {
+      "name": "qb_safe_order_test_reset",
+      "version": "20260825020000"
+    },
+    {
+      "name": "qb_safe_order_test_reset_where_fix",
+      "version": "20260825020100"
+    },
+    {
+      "name": "qb_physical_unit_before_price",
+      "version": "20260825020200"
+    },
+    {
+      "name": "qb_optional_actual_weight",
+      "version": "20260918010000"
+    },
+    {
+      "name": "qb_client_trial_readiness",
+      "version": "20260926010000"
+    },
+    {
+      "name": "qb_receipt_line_pricing",
+      "version": "20260928010000"
+    },
+    {
+      "name": "add_missing_inventory_movement_rpc",
+      "version": "20260928230000"
+    },
+    {
+      "name": "qb_line_receipts_from_delivered_snapshots",
+      "version": "20260929010000"
+    },
+    {
+      "name": "add_fifo_lots_for_new_receipts",
+      "version": "20260930160000"
+    },
+    {
+      "name": "qb_fifo_receipt_cost_snapshot",
+      "version": "20260930165000"
+    },
+    {
+      "name": "qb_ui_settings",
+      "version": "20260930170000"
+    },
+    {
+      "name": "qb_test_data_reset_controls",
+      "version": "20260930180000"
+    },
+    {
+      "name": "qb_reset_preview_admin_read",
+      "version": "20260930190000"
+    },
+    {
+      "name": "qb_qa_stock_reset",
+      "version": "20260930200000"
+    },
+    {
+      "name": "qb_audit_and_template_cleanup_on_reset",
+      "version": "20261001180000"
+    },
+    {
+      "name": null,
+      "version": "20261002160000"
+    },
+    {
+      "name": "qb_warehouse_purchase_reference",
+      "version": "20261007120000"
+    },
+    {
+      "name": "qb_optional_delivery_weight",
+      "version": "20261007130000"
+    },
+    {
+      "name": "qb_nonnegative_warehouse_delivery",
+      "version": "20261007140000"
+    },
+    {
+      "name": "qb_external_delivery_receipts",
+      "version": "20261007150000"
+    },
+    {
+      "name": "qb_warehouse_operating_expenses",
+      "version": "20261014100000"
+    },
+    {
+      "name": "qb_fifo_inventory_only_receipt_cost",
+      "version": "20261014110000"
+    },
+    {
+      "name": "qb_safe_physical_unit_correction",
+      "version": "20261014120000"
+    },
+    {
+      "name": "qb_unmeasured_purchase_presentations",
+      "version": "20261014150000"
+    },
+    {
+      "name": "qb_purchase_unit_activation_rpc",
+      "version": "20261014170000"
+    },
+    {
+      "name": "qb_guard_legacy_purchase_unit_conversion",
+      "version": "20261015100000"
+    },
+    {
+      "name": "qb_physical_unit_correction_exact_mapping",
+      "version": "20261015130000"
+    },
+    {
+      "name": "qb_warehouse_purchase_draft_edit",
+      "version": "20261022090000"
+    },
+    {
+      "name": "qb_inventory_kardex_read",
+      "version": "20261022100000"
+    },
+    {
+      "name": "qb_same_day_delivery_reconciliation",
+      "version": "20261022120000"
+    },
+    {
+      "name": "qb_financial_read_isolation",
+      "version": "20261022150000"
+    },
+    {
+      "name": "qb_supervisor_operational_role",
+      "version": "20261022160000"
+    },
+    {
+      "name": "qb_prepublication_fictitious_operations_archive",
+      "version": "20261022170000"
+    },
+    {
+      "name": "disable_legacy_test_resets",
+      "version": "20261022180000"
+    },
+    {
+      "name": "qb_product_unit_review_and_safe_delete",
+      "version": "20261023100000"
+    },
+    {
+      "name": "qb_safe_legacy_unit_regularization",
+      "version": "20261024110000"
+    },
+    {
+      "name": "qb_legacy_unit_order_context",
+      "version": "20261024120000"
+    },
+    {
+      "name": "qb_cleanup_issued_receipt_archive_guard",
+      "version": "20261024130000"
+    },
+    {
+      "name": "qb_explicit_delivery_origin",
+      "version": "20261027100000"
+    },
+    {
+      "name": "qb_defer_delivery_origin_until_delivery",
+      "version": "20261027110000"
+    },
+    {
+      "name": "qb_review_zero_preparation_quantity",
+      "version": "20261027120000"
+    },
+    {
+      "name": "qb_supervisor_purchase_cost_projection",
+      "version": "20261103180000"
+    },
+    {
+      "name": "qb_supervisor_receipt_operations",
+      "version": "20261104100000"
+    },
+    {
+      "name": "qb_measurement_snapshot_and_unit_guards",
+      "version": "20261107100000"
+    },
+    {
+      "name": "qb_preparation_check_autofill_reset",
+      "version": "20261108100000"
+    },
+    {
+      "name": "qb_atomic_grouped_order_correction",
+      "version": "20261108130000"
+    },
+    {
+      "name": "qb_controlled_post_preparation_order_edits",
+      "version": "20261109100000"
+    },
+    {
+      "name": "qb_explicit_receipt_cost_basis",
+      "version": "20261109110000"
+    },
+    {
+      "name": "qb_site_sales_reports",
+      "version": "20261112100000"
+    },
+    {
+      "name": "qb_fail_closed_rpc_roles",
+      "version": "20261112110000"
+    },
+    {
+      "name": "qb_scope_supervisor_receipts",
+      "version": "20261112111000"
+    },
+    {
+      "name": "qb_resolve_draft_sale_tariffs",
+      "version": "20261112112000"
+    },
+    {
+      "name": "qb_reconcile_site_report_cents",
+      "version": "20261112113000"
+    },
+    {
+      "name": "qb_order_edit_request_date",
+      "version": "20261112114000"
+    },
+    {
+      "name": "qb_delivery_confirmation_request_identity",
+      "version": "20261112115000"
+    },
+    {
+      "name": "qb_legacy_delivery_role_guard",
+      "version": "20261112116000"
+    },
+    {
+      "name": "qb_admin_profile_authorization",
+      "version": "20261112117000"
+    },
+    {
+      "name": "qb_internal_order_request_identity",
+      "version": "20261112118000"
+    },
+    {
+      "name": "qb_review_legacy_receipt_cost",
+      "version": "20261113120000"
+    },
+    {
+      "name": "qb_separate_delivery_stock_from_tariff",
+      "version": "20261113121000"
+    },
+    {
+      "name": "qb_allow_partial_preparation_autofill",
+      "version": "20261113122000"
+    },
+    {
+      "name": "qb_review_historical_order_equivalence",
+      "version": "20261113123000"
+    },
+    {
+      "name": "qb_receipt_cost_memory",
+      "version": "20261114100000"
+    },
+    {
+      "name": "qb_owner_cleanup",
+      "version": "20261114101000"
+    },
+    {
+      "name": "qb_owner_cleanup_explicit_predicates",
+      "version": "20261114103000"
+    },
+    {
+      "name": "qb_owner_cleanup_total_inventory_counts",
+      "version": "20261114104000"
+    },
+    {
+      "name": "qb_fifo_receipt_costs_from_confirmed_purchases",
+      "version": "20261116120000"
+    },
+    {
+      "name": "qb_fifo_override_guards_and_distinct_cost_references",
+      "version": "20261116233000"
+    },
+    {
+      "name": "qb_automatic_delivery_reconciliation",
+      "version": "20261119100000"
+    },
+    {
+      "name": "qb_audited_delivery_reversal",
+      "version": "20261129100000"
+    },
+    {
+      "name": "qb_audited_warehouse_purchase_rectification",
+      "version": "20261129110000"
+    },
+    {
+      "name": "qb_purchase_rectification_source_order",
+      "version": "20261129112000"
+    },
+    {
+      "name": "qb_receipt_fifo_latest_delivery_context",
+      "version": "20261130120000"
+    },
+    {
+      "name": "qb_deferred_unit_weight",
+      "version": "20261201100000"
+    },
+    {
+      "name": "qb_unified_commercial_physical_units",
+      "version": "20261207210000"
+    },
+    {
+      "name": "qb_product_presentation_editor",
+      "version": "20261211120000"
+    },
+    {
+      "name": "qb_review_standard_presentation",
+      "version": "20261211121000"
+    },
+    {
+      "name": "qb_presentation_tariffs",
+      "version": "20261211122000"
+    },
+    {
+      "name": "qb_purchase_reference_commercial_equivalence",
+      "version": "20261215120000"
+    }
+  ],
+  "protected": {
+    "inventory_lot_consumptions": {
+      "count": "12",
+      "hash": "c8bd1b1e10277b53a38fb9da671775bf"
+    },
+    "inventory_lots": {
+      "count": "6",
+      "hash": "09aa19b7addcada9c1a41a64cf0c8199"
+    },
+    "inventory_movements": {
+      "count": "17",
+      "hash": "432780517c21e291641f8a2270adec0d"
+    },
+    "products": {
+      "count": "378",
+      "hash": "ad11111a127f71b579aa19dd4a9c058a"
+    },
+    "qb_merchandise_receipt_lines": {
+      "count": "11",
+      "hash": "76860179d7038231b6f0155564a75329"
+    },
+    "qb_order_items": {
+      "count": "21",
+      "hash": "11e122b5b008d8fe2909e53421420694"
+    },
+    "qb_orders": {
+      "count": "7",
+      "hash": "4ca0536b23baf8a93e02341b040cb5b3"
+    },
+    "qb_product_allowed_units": {
+      "count": "1752",
+      "hash": "fa16bdfcccd3386a1d7050745036710a"
+    },
+    "qb_product_presentations": {
+      "count": "1",
+      "hash": "0b707df4f7cf97d14942b5b60a5015ba"
+    },
+    "qb_product_unit_settings": {
+      "count": "378",
+      "hash": "658f0e8c1bca48d71eabfcd062ee7c1e"
+    },
+    "qb_receipt_lines": {
+      "count": "13",
+      "hash": "281f64428fb5fd82f088acca43f58e0b"
+    },
+    "qb_receipts": {
+      "count": "5",
+      "hash": "bda33d59dfad4be37929749d9307e3bc"
+    },
+    "qb_units": {
+      "count": "53",
+      "hash": "eb619b7b6b71f273f58976cc3a50d294"
+    }
+  },
+  "readOnly": "on"
+}

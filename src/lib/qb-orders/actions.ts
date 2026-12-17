@@ -108,6 +108,8 @@ function internalOrderRpcErrorMessage(error: unknown) {
       ? String((error as { message?: unknown }).message ?? "")
       : "";
 
+  if (message.includes("deshabilitada por administración") || message.startsWith("El inventario está en") || message === "Producto no disponible.") return message;
+
   if (message.includes("QB_ORDER_CREATE_IDEMPOTENCY_CONFLICT")) {
     return "Este envío ya se usó con otros datos. Revisa Pedidos antes de iniciar un nuevo envío.";
   }
@@ -182,8 +184,8 @@ export async function createQbInternalOrderAction(
   }
 
   const { data, error } = await supabase.rpc(
-    "create_qb17_internal_catalog_order_with_date",
-    {
+    "save_qb_internal_order_commercial",
+    { p_operation: "create", p_payload: {
       p_order_mode: "registered",
       p_customer_account_id: parsed.data.customerAccountId,
       p_customer_location_id: parsed.data.customerLocationId,
@@ -204,7 +206,7 @@ export async function createQbInternalOrderAction(
         notes: item.notes || null,
       })),
       p_idempotency_key: parsed.data.idempotencyKey,
-    },
+    } },
   );
 
   if (error) {
@@ -303,7 +305,7 @@ export async function updateQbInternalOrderAction(
     if (parsed.data.items.some((item) => item.orderItemId && item.expectedVersion === undefined)) {
       return actionState(false, "Falta la versión de una línea del pedido. Recarga antes de guardar.", true);
     }
-    const { error } = await supabase.rpc("admin_update_qb_internal_order_after_preparation", {
+    const { error } = await supabase.rpc("save_qb_internal_order_commercial", { p_operation: "edit_prepared", p_payload: {
       p_order_id: target.data.orderId,
       p_expected_updated_at: target.data.expectedUpdatedAt,
       p_operational_date: parsed.data.operationalDate,
@@ -318,7 +320,7 @@ export async function updateQbInternalOrderAction(
         notes: item.notes || null,
       })),
       p_idempotency_key: String(formData.get("idempotency_key") ?? ""),
-    });
+    } });
     if (error) {
       const message = errorMessage(error, "No pudimos modificar el pedido en Preparación.");
       if (message.includes("QB_ORDER_EDIT_CONFLICT") || message.includes("QB_ORDER_EDIT_IDEMPOTENCY_CONFLICT")) {
@@ -348,8 +350,8 @@ export async function updateQbInternalOrderAction(
   }
 
   const { data, error } = await supabase.rpc(
-    "admin_update_qb_internal_order",
-    {
+    "save_qb_internal_order_commercial",
+    { p_operation: "edit", p_payload: {
       p_order_id: target.data.orderId,
       p_expected_updated_at: target.data.expectedUpdatedAt,
       p_customer_notes: parsed.data.customerNotes || null,
@@ -360,7 +362,7 @@ export async function updateQbInternalOrderAction(
         quantity: item.quantity,
         notes: item.notes || null,
       })),
-    },
+    } },
   );
 
   if (error) {
@@ -550,15 +552,4 @@ export async function cancelQbOrderBeforeDeliveryAction(
 
   revalidatePath("/pedidos");
   return actionState(true, "Pedido QB cancelado antes de entrega.");
-}
-
-export async function resolveQbCommercialOrderUnitAction(productId: string,label: string) {
-  const auth=await requireRoleAccess("/pedidos");
-  if(auth.user.role!=="administrador" && auth.user.role!=="supervisor") return {error:"No tienes permiso para crear pedidos."};
-  if(!z.uuid().safeParse(productId).success || !label.trim() || label.trim().length>120) return {error:"Escribe una unidad comercial válida."};
-  const supabase=await createSupabaseServerClient();
-  if(!supabase) return {error:"No se pudo conectar. Conservamos tu pedido."};
-  const {data,error}=await supabase.rpc("ensure_qb_order_commercial_unit",{p_product_id:productId,p_label:label});
-  if(error) return {error:error.message};
-  return {id:String(data),label:label.trim().toLocaleUpperCase("es")};
 }

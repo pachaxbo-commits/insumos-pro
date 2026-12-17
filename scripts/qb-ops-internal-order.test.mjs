@@ -61,7 +61,7 @@ test("la cuadrícula prioriza el historial y carga el resto alfabéticamente", (
 test("la acción valida autenticación, autorización e inputs en servidor", () => {
   assert.match(actions, /requireRoleAccess\("\/pedidos"\)/);
   assert.match(actions, /parseInternalOrderFormData\(formData\)/);
-  assert.match(actions, /create_qb(?:17)?_internal_catalog_order/);
+  assert.match(actions, /save_qb_internal_order_commercial/);
 });
 
 test("la RPC es SECURITY DEFINER con search_path seguro y rol administrativo", () => {

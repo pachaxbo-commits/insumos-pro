@@ -1,0 +1,13 @@
+import {spawnSync} from 'node:child_process';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+const workdir=join(process.env.TEMP,'qb-pr33-production-readonly');
+const project='tekfwbhvqtojpfqusosg';
+if(readFileSync(join(workdir,'supabase','.temp','project-ref'),'utf8').trim()!==project)throw Error('Unexpected linked project; stopped');
+const result=spawnSync(process.execPath,['node_modules/supabase/dist/supabase.js','db','query','--linked','--workdir',workdir,'--file',resolve('scripts/production-close/pr34-pr35-publication-baseline.sql')],{encoding:'utf8'});
+if(result.status)throw Error('Production read-only baseline unavailable; no publication attempted');
+const baseline=JSON.parse(result.stdout).rows[0].baseline;
+if(baseline.readOnly!=='on')throw Error('Unexpected transaction mode');
+const output='docs/qa-pr35-atomic-20261216';mkdirSync(output,{recursive:true});
+writeFileSync(`${output}/production-baseline.json`,JSON.stringify({project,capturedAt:new Date().toISOString(),...baseline},null,2));
+console.log(JSON.stringify({project,readOnly:true,migrations:baseline.migrations.length,latest:baseline.migrations.at(-1),contracts:baseline.contracts.length,protectedTables:Object.keys(baseline.protected).length}));
