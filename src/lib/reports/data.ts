@@ -22,6 +22,7 @@ type Row = Record<string, unknown>;
 
 type Bundle = {
   products: Row[];
+  physicalBalances:Row[];
   categories: Row[];
   qbUnits: Row[];
   productSettings: Row[];
@@ -251,7 +252,7 @@ async function fetchBundle(filters: QbReportFilters, role: UserRole): Promise<Bu
       .select("id, source_product_id, output_product_id, output_type, label, is_active"),
     supabase
       .from("inventory_movements")
-      .select("id, product_id, movement_type, quantity, reason, created_by, created_at")
+      .select("id, product_id, movement_type, quantity, reason, created_by, created_at, physical_inventory_unit_id")
       .order("created_at", { ascending: false })
       .limit(1500),
     supabase
@@ -276,6 +277,14 @@ async function fetchBundle(filters: QbReportFilters, role: UserRole): Promise<Bu
     locationsResult.error
   ) {
     return null;
+  }
+
+  const productIds=(productsResult.data??[]).map(p=>p.id);
+  const physicalBalances:Row[]=[];
+  for(let start=0;start<productIds.length;start+=1000){
+    const result=await supabase.rpc("get_qb_physical_inventory_balances",{p_products:productIds.slice(start,start+1000)});
+    if(result.error)return null;
+    physicalBalances.push(...(result.data??[]) as Row[]);
   }
 
   let merchandiseReceiptsQuery = supabase
@@ -430,6 +439,7 @@ async function fetchBundle(filters: QbReportFilters, role: UserRole): Promise<Bu
 
   return {
     products: (productsResult.data ?? []) as Row[],
+    physicalBalances,
     categories: (categoriesResult.data ?? []) as Row[],
     qbUnits: (qbUnitsResult.data ?? []) as Row[],
     productSettings: (productSettingsResult.data ?? []) as Row[],
@@ -473,7 +483,7 @@ function buildInventory(bundle: Bundle, filters: QbReportFilters): QbInventoryRe
   const movementsByProduct = groupBy(bundle.inventoryMovements, "product_id");
 
   return bundle.products
-    .map((product) => {
+    .flatMap((product) => {
       const settings = settingsByProduct.get(getId(product.id));
       const stockCurrent = num(product.stock_current);
       const stockMin = num(product.stock_min);
@@ -488,6 +498,7 @@ function buildInventory(bundle: Bundle, filters: QbReportFilters): QbInventoryRe
       const baseUnitId = getId(settings?.base_inventory_unit_id) || getId(settings?.base_unit_id);
       const row: QbInventoryReportRow = {
         id: getId(product.id),
+        productId:getId(product.id),
         product: str(product.name, "Producto sin nombre"),
         sku: str(product.sku, "Sin SKU"),
         category: str(categories.get(getId(product.category_id))?.name, "Sin categoria"),
@@ -503,10 +514,14 @@ function buildInventory(bundle: Bundle, filters: QbReportFilters): QbInventoryRe
         lastMovementAt: nullableStr(movementsByProduct.get(getId(product.id))?.[0]?.created_at),
       };
 
-      return row;
+      return [row,...bundle.physicalBalances.filter(b=>b.basis==="physical_lots"&&b.product_id===product.id).map(balance=>({
+        ...row,id:`${row.id}:${getId(balance.unit_id)}`,stockCurrent:num(balance.quantity),stockMin:0,baseUnit:str(balance.unit_symbol),
+        stockStatus:num(balance.quantity)>0?"ok" as const:"sin_stock" as const,
+        lastMovementAt:nullableStr(bundle.inventoryMovements.find(m=>m.product_id===product.id&&m.physical_inventory_unit_id===balance.unit_id)?.created_at),
+      }))];
     })
     .filter((row) => (filters.category && filters.category !== "all" ? row.category === str(categories.get(filters.category)?.name) : true))
-    .filter((row) => (filters.product && filters.product !== "all" ? row.id === filters.product : true))
+    .filter((row) => (filters.product && filters.product !== "all" ? (row.productId??row.id) === filters.product : true))
     .filter((row) => includesText(`${row.product} ${row.sku}`, filters.q))
     .filter((row) => (filters.inventoryStatus === "low" ? row.stockStatus === "stock_bajo" : true))
     .filter((row) =>
@@ -544,8 +559,8 @@ function buildMerchandiseReceipts(bundle: Bundle, filters: QbReportFilters): QbM
         product: firstLine ? str(products.get(getId(firstLine.product_id))?.name, "Producto no disponible") : "Sin lineas",
         sourceQuantity: num(firstLine?.source_quantity),
         sourceLabel: str(firstLine?.source_label, "N/A"),
-        baseQuantity: lines.reduce((sum, line) => sum + num(line.base_quantity), 0),
-        baseUnit: str(firstLine?.base_unit_symbol, "N/A"),
+        baseQuantity: new Set(lines.map(l=>str(l.base_unit_symbol))).size>1 ? null : lines.reduce((sum, line) => sum + num(line.base_quantity), 0),
+        baseUnit: new Set(lines.map(l=>str(l.base_unit_symbol))).size>1 ? "" : str(firstLine?.base_unit_symbol, "N/A"),
         isClassified: lineResults.length > 0,
         resultProducts: resultProducts || "Sin clasificacion",
         lossQuantity: lineResults
@@ -719,13 +734,13 @@ function buildFrequencies(bundle: Bundle) {
 
   for (const item of bundle.orderItems) {
     const productId = getId(item.product_id);
-    addRanking(requestedProducts, productId, str(products.get(productId)?.name, "Producto"), num(item.requested_quantity), str(item.source_label));
+    addRanking(requestedProducts, `${productId}:${str(item.source_label)}`, str(products.get(productId)?.name, "Producto"), num(item.requested_quantity), str(item.source_label));
     addRanking(usedUnits, str(item.source_label), str(item.source_label, "Unidad"), 1, "solicitudes");
   }
 
   for (const movement of bundle.deliveryMovements) {
     const productId = getId(movement.product_id);
-    addRanking(deliveredProducts, productId, str(products.get(productId)?.name, "Producto"), num(movement.delivered_base_quantity), str(movement.base_unit_symbol));
+    addRanking(deliveredProducts, `${productId}:${str(movement.base_unit_symbol)}`, str(products.get(productId)?.name, "Producto"), num(movement.delivered_base_quantity), str(movement.base_unit_symbol));
   }
 
   for (const item of bundle.preparationItems) {
@@ -833,10 +848,10 @@ function buildSummary(bundle: Bundle, inventory: QbInventoryReportRow[], filters
     draftReceipts: bundle.receipts.filter((receipt) => str(receipt.status) === "borrador").length,
     issuedReceiptsInPeriod: receiptPeriodRows.length,
     issuedReceiptTotalInPeriod: receiptPeriodRows.reduce((sum, receipt) => sum + num(receipt.total_amount), 0),
-    lowStockProducts: inventory.filter((row) => row.stockStatus === "stock_bajo").length,
-    outOfStockProducts: inventory.filter(
+    lowStockProducts: new Set(inventory.filter((row) => row.stockStatus === "stock_bajo").map(row=>row.productId??row.id)).size,
+    outOfStockProducts: new Set(inventory.filter(
       (row) => row.stockStatus === "sin_stock" || row.stockStatus === "pendiente_regularizacion",
-    ).length,
+    ).map(row=>row.productId??row.id)).size,
     recentMerchandiseReceipts: bundle.merchandiseReceipts.length,
     recentOrders: bundle.orders.length,
   };

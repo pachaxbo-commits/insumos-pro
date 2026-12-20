@@ -64,6 +64,7 @@ export type QbReportsSummary = {
 
 export type QbInventoryReportRow = {
   id: string;
+  productId?:string;
   product: string;
   sku: string;
   category: string;
@@ -87,7 +88,7 @@ export type QbMerchandiseReceiptReportRow = {
   product: string;
   sourceQuantity: number;
   sourceLabel: string;
-  baseQuantity: number;
+  baseQuantity: number|null;
   baseUnit: string;
   isClassified: boolean;
   resultProducts: string;

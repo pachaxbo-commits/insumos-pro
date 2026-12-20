@@ -1,3 +1,5 @@
+> Cierre posterior: [QA integral de PR #36](CIERRE_PR36_MICA_20261220.md) y [publicación/recuperación](PUBLICACION_CONTROLADA_PR36.md). Este documento conserva el estado del 17/12.
+
 # Correcciones operativas — QA, sin publicación
 
 Base: main `aeaa4a4c2ac44d73d816db54b7a72373d70700b0`, 152 migraciones. Rama `codex/correcciones-operativas-20261217`.

@@ -1,0 +1,28 @@
+{
+  "project": "tekfwbhvqtojpfqusosg",
+  "domain": "https://qb-insumos.vercel.app",
+  "pr": 36,
+  "draftRequired": true,
+  "productionWritesAuthorized": false,
+  "baselineMain": "aeaa4a4c2ac44d73d816db54b7a72373d70700b0",
+  "productionMigrationBaseline": 152,
+  "targetMigrationCount": 154,
+  "migrations": [
+    {
+      "countAfter": 153,
+      "version": "20261217100000",
+      "file": "supabase/migrations/20261217100000_qb_inventory_physical_basis.sql",
+      "sha256CanonicalLf": "5f1319663216f15c8559a37d90afd6a0e418af3579cab8c8f67c38927dc7fdb0",
+      "bytesCanonicalLf": 123221
+    },
+    {
+      "countAfter": 154,
+      "version": "20261219230000",
+      "file": "supabase/migrations/20261219230000_qb_physical_inventory_operational_contracts.sql",
+      "sha256CanonicalLf": "3bb28e77ecae5e598bceabc7b746315b387c173c2bbd49959b6dcc19bb192bd1",
+      "bytesCanonicalLf": 111174
+    }
+  ],
+  "historicalBackfill": false,
+  "deferredLegacyRegularization": true
+}

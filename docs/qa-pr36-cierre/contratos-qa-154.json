@@ -1,0 +1,2244 @@
+{
+  "public.handle_new_user()": {
+    "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "66f8dcc80d8f4943e9cf1a7bb97f12e1",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.current_user_role()": {
+    "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "704607adb96cd92df0b14729ffff556e",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "text",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.emit_qb_receipt(uuid)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "2ce66a3b113c710bb98dbf3dd03d05cc",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_qb_public_catalog()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+    "anon": true,
+    "body": "b7beb0ea89fa0905bdc1865c28ae80e2",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(product_id uuid, product_name text, public_description text, image_url text, category_id uuid, category_name text, category_slug text, product_sort_order integer, category_sort_order integer, allowed_unit_id uuid, source_kind text, source_label text, min_quantity numeric, quantity_step numeric, is_default boolean, allowed_sort_order integer)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_my_customer_orders()": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "4b4f89fa6c16236193567e7a51ef28da",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_qb17_public_catalog()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+    "anon": true,
+    "body": "50bb28437d8b1815d21029be51fc86f1",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(product_id uuid, product_name text, public_description text, image_url text, category_id uuid, category_name text, category_slug text, product_sort_order integer, category_sort_order integer, allowed_unit_id uuid, source_kind text, source_label text, min_quantity numeric, quantity_step numeric, is_default boolean, allowed_sort_order integer, amount_bs_available boolean)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.void_qb_receipt(uuid, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "5cb8945b4a500c407f933de659fad322",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.validate_qb_draft_factors()": {
+    "acl": null,
+    "anon": true,
+    "body": "de88ea73af995244a56977959a2545dd",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": true
+  },
+  "public.inspect_qb_order_test_data()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "2f9a74e442e1d41a6f6cd7c6f9f485e1",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.prevent_qb_loss_order_item()": {
+    "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "d016107153022db86daac4d10eb67ae4",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": true
+  },
+  "public.get_qb_operational_settings()": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "420ce4fa360efe1c0a5ad61d28bcf226",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.qb_physical_stock(uuid, uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "a857d6dbc57106134a2b872c92c696b6",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "numeric",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.preview_qb_owner_cleanup(text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "d8f1cc5d09b41d521f20861906bf9226",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.reset_qb_order_test_data(text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "3d3419660517d251598bab8092939166",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.consume_qb_physical_fifo(uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "a9d19bb9f01f582ca43c83022f0d8ba5",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.require_qb_saved_markup_cost()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "d5bd97eb9320059fe8431a55595916a6",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.confirm_qb_order_delivery(uuid)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "e91ddd6d7e651564c1518416940886c2",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.get_qb_physical_order_options()": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "c02cb0430409c602bfc82080da545067",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(product_id uuid, allowed_unit_id uuid, label text, physical_inventory_unit_id uuid, unit_symbol text)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.sync_qb_price_unit_for_orders()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "7d3de3febb42851d666b46d5643aad75",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.guard_qb_line_pricing_receipt()": {
+    "acl": null,
+    "anon": true,
+    "body": "1df3f454d90050794f915b06a4e1fb6f",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": true
+  },
+  "private.prepare_qb17_order_items(jsonb)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "42949fee0851e76a5984feb2428361b7",
+    "config": [
+      "search_path=pg_catalog, private"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.snapshot_qb_receipt_cost_rule()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "322117429f57d9a4e59684df6f38e3d2",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.enforce_qb_physical_order_unit()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "2d28641e74c162e1f3f09fffd59fb36e",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.preview_qb_test_data_reset(text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "31b9d69ccdfc02c125b0567b70c8a259",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.start_qb_order_preparation(uuid)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "41532cf7d8a725e21a8d79c04a5e4c7a",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.qb_physical_inventory_base(uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "f525767339a246b3d24ee255fad6c5d4",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.qb_set_receipt_cost_suggestion()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "ce4b00dc571298c9eadac9d9aea6fa4e",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.capture_qb_order_physical_basis()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "d1e1c5dff7db3ba795f298fcdfec1eed",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.protect_qb_issued_receipt_lines()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "ab507027fd9fbb4d0b0a06ce5b6b3cc6",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": false
+  },
+  "public.set_current_timestamp_updated_at()": {
+    "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "f8cbcae837935e8d288c43fcf4fc16db",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": true
+  },
+  "public.set_qb_conversion_snapshot_actor()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "5bf6e592a9fd7be2bd249375262780bf",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.apply_qb_amount_receipt_contract()": {
+    "acl": null,
+    "anon": true,
+    "body": "02d156641982b104cae77b34faa9bb65",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.confirm_qb_physical_purchase(uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "b5205188dd7879b9e031bccc69cadd02",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.guard_qb_configured_receipt_cost()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "2c54f6e483c473ece58d6b64bd987463",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": false
+  },
+  "private.qb_latest_receipt_cost(uuid, uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "7ae46ef5dc35715850482018d064764d",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "numeric",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.enforce_qb_physical_product_units()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "c682a08cc86e1791738f08e85d00ec4d",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.recalculate_qb_receipt_totals(uuid)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "6299ae563aadceea8d01b6f4ae3e5995",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.resolve_qb_draft_sale_tariffs(uuid)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "d599b98699783fcf0cf28155a50a6c6c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "integer",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.clear_qb_receipt_tracking_on_void()": {
+    "acl": null,
+    "anon": true,
+    "body": "f1b513b88c4a1a92168ce969143847cd",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": true
+  },
+  "private.qb_receipt_factor_is_valid(numeric)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "1c3e6f63bf1b78b0f1c01a2ca65a00f9",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "boolean",
+    "definer": false,
+    "authenticated": false
+  },
+  "private.register_qb_operational_day_order()": {
+    "acl": null,
+    "anon": true,
+    "body": "d10083956a79ff969f3709fd3deff898",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.admin_force_delete_qb_customer(uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "f673aa875ebd192b2ad1a0c6a6d69040",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.confirm_qb_merchandise_receipt(uuid)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "edd4dbc3fe73027942b80c24ab66e3e4",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_qb_matrix_physical_bases(uuid[])": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "74efa54ddab047e24638d326ee872d07",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(order_item_id uuid, unit_id uuid, quantity numeric)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_qb_site_sales_report(date, date)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "5787b5efbe4841540411f0add5b0dd95",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(location_id uuid, site text, receipt_count bigint, sales numeric)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.reset_qb_stock_test_data(uuid, text)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "3163787030c14d9f6d7a96e9d7fc70e0",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.audit_qb_product_base_price_change()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "a7266c219eae20f4c7e5aff60d9a638e",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.guard_qb_generated_commercial_unit()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "3fc8b292c91d3514dec67907f8aace51",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.qb_can_read_supervisor_receipt(uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "1dc896e67e3a01fc76e988109892f78d",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "boolean",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.qb_prepublication_cleanup_snapshot()": {
+    "acl": "{postgres=X/postgres,supabase_admin=X/postgres}",
+    "anon": false,
+    "body": "a726ebf4cb9e7c70f664adf89a544479",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.sync_qb_deferred_measurement_flags()": {
+    "acl": null,
+    "anon": true,
+    "body": "f7cb4cc88367b5916e342ac02dc22466",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.consume_inventory_fifo_for_delivery()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "f9a21f37aeca8469d567267774dc253a",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.create_qb_receipt_draft(uuid, uuid[])": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "c907c6bc601824fc173651508714bda4",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.guard_product_physical_unit_history()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "ea99264722327a682801132926c2edb9",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.guard_qb_commercial_inventory_basis()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "51c1a5523ca22cd176bff8e474745e40",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.reconcile_qb_same_day_after_receipt()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "8acf1ab714267aec52195258f6c54d69",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.get_qb_previous_customer_sales(uuid[])": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "4134335d942e8284a79227dd6bc0d685",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(line_id uuid, previous_receipt_number text, previous_issued_at timestamp with time zone, previous_sale_price numeric, previous_sale_unit text)",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.align_qb_receipt_weight_pricing_unit()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "68697f4666d58656b0e60228dada54cf",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.apply_qb_receipt_presentation_tariff()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "d07290bd82488952e8d56d6982fc1ac4",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.capture_qb_order_presentation_tariff()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "465bc6b0635a54b3ad9e2ed7a844b635",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.guard_qb_legacy_receipt_cost_on_edit()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "854be767e1d7fefa66e09d745677fd75",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.remember_qb_purchase_commercial_unit()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "ecebe27d46b196ac562c57eaf39cfcd5",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.get_qb_operational_activation_summary()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "d0c191c5c3e856193842eb927e84e11b",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_qb_physical_purchase_inputs(uuid[])": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "62b5baf23163328b43cc675380e2e7a6",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(line_id uuid, physical_inventory_unit_id uuid, actual_quantity numeric, actual_unit_id uuid)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.qb16_set_registered_location_snapshot()": {
+    "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "1a17943f5bbab3aa2503a0511b48d60c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": true
+  },
+  "public.sync_qb_delivery_preparation_snapshot()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "fb0933bd705e7ce1cfc63f146c7db42c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.sync_qb_receiving_presentation_source()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "00cb9d92613d11ae4e70b944ca795465",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.guard_qb_legacy_receipt_cost_on_issue()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "964c60b343c76583d35a7bd3a4fc87cd",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.set_qb_receipt_line_pricing(uuid, jsonb)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "6d6c00937d881fea2cd6743853d4bb08",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.snapshot_qb_receipt_line_actual_weight()": {
+    "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "6f8ba47c93d049e9d5b6e96ab41f7d52",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.apply_qb17_amount_snapshots(uuid, jsonb)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "b9a36217ff4b957efef978fd91f38ba4",
+    "config": [
+      "search_path=pg_catalog, private"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.reconcile_qb_physical_lot_after_insert()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "226fe6bbaf9452cf04295b55cb527335",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.confirm_qb_warehouse_purchase_draft(uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "74c873b8a1bc80b71b63c31cb0fad1f1",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.deactivate_own_qb_customer_location(uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "2da2c63a663cad3a01bfc7a6419069f7",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "boolean",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_qb_receipt_lines_fifo_context(uuid[])": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "5fa3c2517897b55ad02d5c51b1622002",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(line_id uuid, warehouse_base_quantity numeric, external_base_quantity numeric, fifo_known_quantity numeric, fifo_known_total_cost numeric, fifo_unknown_quantity numeric, fifo_lot_count integer, fifo_lots_summary text, previous_purchase_cost_value numeric, previous_purchase_cost_unit_symbol text, previous_manual_cost_value numeric, previous_manual_cost_unit_symbol text)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.protect_warehouse_purchase_receipt_cost()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "665b461a0d47dbe31af52d1e4b7bf50f",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.set_qb_product_amount_mode(uuid, boolean)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "13aa8a6110bcdfd3d520940a48899824",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.snapshot_fifo_cost_for_new_receipt_line()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "754e7d34d01192bca53ca4b71d7d8662",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.qb_convert_unit_cost(numeric, uuid, uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "b1a004a5ff8d44604f1ab99a37e25731",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "numeric",
+    "definer": false,
+    "authenticated": false
+  },
+  "public.admin_delete_product_if_unused(uuid, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "144046ed7a3a73ced91f0a57e2035dc6",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.admin_get_product_reference_review(uuid[])": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "432616f29cce70583e9bbb513c2afb15",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(product_id uuid, reference_counts jsonb, references_verified boolean)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.create_qb_receipt_line_draft(uuid, uuid[])": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "e5c70d77cb34d0e73242b109e5a4dd64",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.enforce_qb_product_actual_weight_control()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "3f3859f4d76b24c528f455160e74aaf9",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.get_qb_physical_inventory_balances(uuid[])": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "275f4227ecad738491db433ca7caf8db",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(product_id uuid, unit_id uuid, unit_symbol text, quantity numeric, basis text)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_qb_purchase_documented_weights(uuid[])": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "a43ba9e34e5c01bf52dfe6c7171382e0",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(line_id uuid, weight_value numeric, weight_unit_symbol text, weight_kilograms numeric)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.recalculate_qb_receipt_totals_legacy(uuid)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "b759949143ad344b1c9e6ae3fcfea134",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.set_own_qb_customer_location_primary(uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "db50dff0b093c8e0270c0b4afc0e643a",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "boolean",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.set_qb_receipt_purchase_costs(uuid, jsonb)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "d64dcb51a656178176011291c00232f2",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.set_qb_strict_stock_control(boolean, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "5a276856647849b7738b5300deae1536",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.guard_qb_delivery_historical_equivalence()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "b0f690708591756f469b4a312d7e30b0",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.qb_weight_unit_kg_factor(text, text, text)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "a2b0a60234fc80d09b1dcdb995c5899e",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "numeric",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.cancel_qb_order_before_delivery(uuid, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "1ebc532fa47ca562ccb3aed7461cceb1",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.ensure_qb_order_commercial_unit(uuid, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "d49ee1a93451cb5807e6077bb5fd3310",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.guard_qb_order_item_presentation_snapshot()": {
+    "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "14375d2e06b0257090579a09a9f5fa59",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": true
+  },
+  "public.admin_preview_legacy_unit_references(uuid[])": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "e818bb73d9aff26642ff679c8a229d03",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(product_id uuid, association_references jsonb, references_verified boolean)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.create_inventory_lot_from_receipt_movement()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "ef6e83adb39e59775ece9af4796f1ba1",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.execute_qb_test_data_reset(uuid, text, text)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "e6ddd45c6018201e73cfcf0135665f74",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.update_qb_customer_profile(text, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "2e76dee75645a4c314a7a126b16eb282",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.annul_qb_warehouse_purchase_draft(uuid, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "3cd9c7b174c45490267560ebdf2d6b6d",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_qb_draft_receipt_cost_suggestions(uuid[])": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "872363f36f12aed40e0be560f9edc80e",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(line_id uuid, suggested_cost numeric)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.stamp_qb_purchase_rectification_source_time()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "36a1b11e4b1d7e7d15d0a1abc96c177c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.qb_purchase_has_fixed_physical_quantity(uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "f6973401a4e6eaf69074f95c7d3f5333",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "boolean",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.qb_volume_unit_liter_factor(text, text, text)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "6516989620fed1ef63c33d0bdc78da14",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "numeric",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.save_qb_internal_order_commercial(text, jsonb)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "fdbda0a2d51bec19e770c4be70b18be3",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_provision_cost(uuid[], numeric)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "30a861023811d2525c32978e3beeb39c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.admin_update_profile(uuid, text, text, boolean)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "dd3f5c775107b257630d43fb0bbd69a8",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_qb_commercial_purchase_observations(uuid[])": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "1f3c67ed4268822b450556715fce3c84",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(product_id uuid, label text, commercial_quantity numeric, physical_quantity numeric, physical_unit_id uuid, observed_at timestamp with time zone)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.register_own_customer_account(text, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "1e7b29c4033004a3503231415e3152d0",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "text",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.reject_qb_purchase_rectification_audit_change()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "dbcc3c72e965cc006cd291921c29697e",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.create_qb_catalog_order(uuid, text, jsonb, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "0323c8575d9e47ff05036b341a689fc4",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(created_order_id uuid, order_reference text, result_code text)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.set_qb_product_physical_unit_if_safe(uuid, uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "5698581176150545bc57534db90234d2",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.qb_normalize_discrete_unit_key(text, text, text)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "fe8d6a4eeb05084256cd6dbf16548fe5",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "text",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.remember_qb_commercial_unit(uuid, text, boolean)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "4a745f4adacd2cda35a23fd9cc7da728",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.ensure_qb_reception_unit_for_purchase(uuid, uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "4fced327f16c5ea7797369a99376c94e",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.prevent_product_base_unit_change_with_movements()": {
+    "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "4d6dae650a14aeb71ec00320915cd970",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": true
+  },
+  "public.set_qb_receipt_supervisor_line_costs(uuid, jsonb)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "260f6bdc00d080ceaec4c1fb0f2d0c30",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.remember_qb_physical_order_unit(uuid, text, uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "cec0b1ccd8bca46482c475c280043a6c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.create_qb17_catalog_order(uuid, text, jsonb, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "2b4b692166182bd193eb5b79b6438daa",
+    "config": [
+      "search_path=pg_catalog, private"
+    ],
+    "result": "TABLE(created_order_id uuid, order_reference text, result_code text)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.execute_qb_owner_cleanup(text, uuid[], text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "4d2b0ca86ec030d8c57ecbe5b7f845e3",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.require_measured_warehouse_purchase_before_stock()": {
+    "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "6be44a38bde6f393d11725411044dc87",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.set_qb_receipt_manual_tracking(uuid, boolean, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "55da61dc5fb6817ed5c3801527df7c17",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.snapshot_warehouse_purchase_cost_for_receipt_line()": {
+    "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "04b48cf007c73acf4592884925e08060",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.admin_update_product_image_cleanup(uuid, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "0d411f36eeb7b6b424d335ca94516366",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.apply_qb_operational_import(text, text, jsonb, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "bf90e6ffc48e72e354e4327ad773c97a",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.link_public_order_customer_account(uuid, text, uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "d555654600994fda26612d233756f105",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.prevent_qb_product_base_unit_change_with_movements()": {
+    "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": true,
+    "body": "b6f7f2e77042bd51828e333d4993bb9e",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": false,
+    "authenticated": true
+  },
+  "public.save_qb_order_preparation(uuid, jsonb, text, boolean)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "bf783d03b653f53a6340b4413d527f5a",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.set_warehouse_purchase_actual_quantity(uuid, numeric)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "5f8701901764adcee126f21ad78f455c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.update_qb_receipt_draft_supervisor(uuid, text, jsonb)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "065c43f83d11b5dfec0552efaa1f7bd4",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.prevent_reopen_with_pending_same_day_reconciliation()": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "a33f2abf756af613baa7838bc8f7198d",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "private.qb_legacy_receipt_cost_needs_review(qb_receipt_lines)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "ff671dd0c0b20c209430c0034222fb3b",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "boolean",
+    "definer": false,
+    "authenticated": false
+  },
+  "public.admin_regularize_legacy_product_units(uuid, uuid, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "f1243b984a02a71f1881b715389e33fd",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.admin_update_qb_requested_quantities(jsonb, text, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "d708ed3a949640c42d91e4eea5dded8f",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.guard_confirmed_warehouse_purchase_line_rectification()": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "c6fb3e3a4025cddd11457e1970291da2",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "trigger",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.override_qb_receipt_fifo_cost(uuid, uuid, numeric, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "0492d60a322b6fffaec2ed3eea7ef600",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.resolve_qb_order_presentation_tariff(uuid, numeric, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "2526655ef5b318a2c612ec567d0adf1b",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_product_classification_configuration(uuid, jsonb)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "65e03980b248da6318bc325028338254",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "integer",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_warehouse_operating_expenses(date, jsonb, uuid[])": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "bc63151abd03e06f100a723f18148c41",
+    "config": [
+      "search_path=pg_catalog, public"
+    ],
+    "result": "integer",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.resolve_qb_receipt_presentation_tariff(uuid, numeric, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "ef3967cce111aa845780f46deb0d26cc",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_merchandise_classification_percentages(uuid, jsonb)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "46d43c664af59918932fb2cd1be6b7b7",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.register_inventory_movement(uuid, text, numeric, text, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "366d804861fa1c9152cdd4a635442e60",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.reorder_qb_operational_day_orders(date, uuid[], jsonb, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "f9c9cc1de2e3bc7f0abf64cdb4f25563",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.update_qb_product_base_price(uuid, numeric, numeric, boolean)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "bdae5d19bd6a4388064ea2cdf94dd9bd",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.resolve_qb_unit_compatibility(uuid, uuid, boolean, uuid, uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "c78645b93ca4260a513faa536b28a996",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(is_valid boolean, mode text, physical_measurement_required boolean, conversion_factor numeric, error_code text, error_message text)",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.update_own_customer_account(text, text, text, text, text, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "2eb68606c900cf51fa4efc4767ca9ac6",
+    "config": [
+      "search_path=public"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.confirm_qb_matrix_delivery(uuid, timestamp with time zone, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "44fbca2d3dfec30f3f6bbff6f0b4717a",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.execute_qb_prepublication_cleanup(uuid, uuid, text, text, jsonb)": {
+    "acl": "{postgres=X/postgres,supabase_admin=X/postgres}",
+    "anon": false,
+    "body": "360bf9ab2fc9473dcb93e1697b6686a8",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.create_qb_measured_warehouse_purchase_draft(jsonb, numeric, uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "cfdd190563508dbd8d25c57f2e637171",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.review_qb_standard_presentation(uuid, uuid, boolean, jsonb, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "67a20275ef0d864dda64ece0e859437c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.reconcile_qb_same_day_pending_for_product(uuid, date, uuid, uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "508ceb37a83abe06f80077e669d8610f",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "numeric",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.confirm_qb_matrix_delivery_v2(uuid, timestamp with time zone, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "42039699b7bfcbbb44cebe60240f68eb",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.confirm_qb_order_delivery_versioned(uuid, timestamp with time zone)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "d365a82ed25525f6342f3be13c340089",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.qb_compound_unit_price(numeric, numeric, numeric, numeric, numeric)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "d0f68b36e4577876db86e8ec695d6afb",
+    "config": null,
+    "result": "numeric",
+    "definer": false,
+    "authenticated": true
+  },
+  "public.finalize_qb_matrix_preparation(uuid, timestamp with time zone, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "ac5bd74c50a7945755011857d7adc0d8",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.start_qb_order_preparation_versioned(uuid, timestamp with time zone)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "c58644b4f91925a382c1e8bbd598195a",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.consume_inventory_fifo_for_reconciliation(uuid, uuid, uuid, numeric)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "b75568b795aaeb84a7b67753857e6622",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.classify_qb_same_day_delivery_source(uuid, text, numeric, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "23cc215acc3dfdb4125b917f7dbec28f",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.reopen_qb_matrix_delivery(uuid, timestamp with time zone, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "c7c4644be69e1c467481f02cdf251688",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.admin_update_qb_requested_quantity(uuid, integer, numeric, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "38b96c8fe0a977eeb2a5c741b9bf828c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.update_qb_product_pricing_v2(uuid, uuid, numeric, numeric, uuid, boolean)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "308ab2ca993bd22ee476252dc0ff3be3",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_preparation_item(uuid, integer, numeric, boolean, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "d5c866666449dd0b2ff7223f1e700210",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.get_qb_inventory_kardex(date, date, uuid, text, text, text, integer, integer)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "e45229b9ca633ac975c8c9119b1fac47",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.upsert_qb_product_cost_rule(uuid, uuid, text, numeric, uuid, boolean, integer)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "b71cdd8227e0adbee746398601efa846",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.cancel_qb_order_before_delivery_versioned(uuid, timestamp with time zone, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "cb28923dc1762b41c83e697a6ac51429",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.confirm_qb_matrix_delivery_finalization_v1(uuid, timestamp with time zone, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "881d2caa4ed5f878bf03ed296972e6eb",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.admin_update_qb_internal_order(uuid, timestamp with time zone, text, date, jsonb)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "a6abb516ad03e1e30c38220905ccb532",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_delivery_item(uuid, integer, numeric, numeric, boolean, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "ef22a20b3a5ea6d7900d4e732084994c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.review_qb_legacy_receipt_cost(uuid, uuid, numeric, numeric, numeric, numeric, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "4bac5fa64803bb5f902e34669c365556",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "void",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.update_qb_receipt_draft(uuid, numeric, numeric, numeric, numeric, text, text, jsonb)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "edac376e4f141eb6fdb730c61956df7a",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_order_preparation_versioned(uuid, timestamp with time zone, jsonb, text, boolean)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "da0c5935fd408e29380380e676205cf3",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_physical_warehouse_purchase(uuid, timestamp with time zone, jsonb, numeric, uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "8ff6bf6ab74963b8298c729b732ef4df",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.compensate_qb_delivery_inventory_movement(uuid, text, uuid, uuid, uuid, uuid, text, uuid)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "5d090fc46aeba5c9bed3a5378b93c635",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.admin_update_qb_customer_directory(uuid, text, text, text, uuid, text, text, text, boolean)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "5444b1dbe45e7d36b0a90117b31292da",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.update_qb_receipt_draft_legacy(uuid, numeric, numeric, numeric, numeric, text, text, jsonb)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "1fdf4ca15899d4f512d8036cb58f227c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.save_own_qb_customer_location(uuid, text, text, text, text, numeric, numeric, text, boolean)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "a22a776bde10ece35ae75c769b2789e1",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_preparation_item_with_weight(uuid, integer, numeric, boolean, numeric, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "e611b3ebe25a84488ebd27c872a391ed",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_delivery_item_finalization_v1(uuid, integer, numeric, numeric, boolean, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "70dd99a48b35f586680e5f7b3a19f0e9",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.review_qb_historical_order_equivalence(uuid, integer, uuid, text, boolean, numeric, integer, integer)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "9dcda320ef2dfd500d0c2a6051ae7cbe",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_preparation_item_with_unit(uuid, integer, numeric, boolean, numeric, text, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "a2ec0b89c7b7feb45b4e6346b3dffb79",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_delivery_item_with_weight(uuid, integer, numeric, numeric, boolean, numeric, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "a6b7251acc416a98b5d008d62e3a53e5",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.register_qb_physical_inventory_adjustment(uuid, uuid, text, numeric, numeric, numeric, text, text, uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "ceede1f2d6c914f3603c29d50c1eb11b",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_delivery_item_with_weight_v1(uuid, integer, numeric, numeric, boolean, numeric, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "133549741fd99fad58948d5ca1c42371",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_delivery_item_with_weight_v2(uuid, integer, numeric, numeric, boolean, numeric, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "f273cfbcd1dd7d31585411789fa9b438",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_delivery_item_with_unit(uuid, integer, numeric, numeric, boolean, numeric, text, text, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "667b5368fd591b72ab4d19cf64ce4bd0",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.admin_update_qb_internal_order_after_preparation(uuid, timestamp with time zone, date, text, text, jsonb, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "49dd4a5afb9ee0d25e7692b6396a3abd",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.create_qb_internal_catalog_order(text, uuid, uuid, text, text, text, text, text, text, text, text, jsonb, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "2f5fd09d146dea48f26a19b3aefeb39b",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(created_order_id uuid, order_reference text, result_code text)",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.insert_qb_internal_catalog_order(text, uuid, uuid, text, text, text, text, text, text, text, text, jsonb, text)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "04d17038bcbfafadaa6620146ee1dde3",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(created_order_id uuid, order_reference text, result_code text)",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.create_qb17_internal_catalog_order(text, uuid, uuid, text, text, text, text, text, text, text, text, jsonb, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "2908e22cc0c3adf4a5573aa89bc97fd0",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(created_order_id uuid, order_reference text, result_code text)",
+    "definer": true,
+    "authenticated": true
+  },
+  "private.create_qb_internal_order_once(text, uuid, uuid, text, text, text, text, text, text, text, text, date, jsonb, text, text)": {
+    "acl": "{postgres=X/postgres}",
+    "anon": false,
+    "body": "ea0e0b124d0d0b8019cfc6f8a0299af0",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(created_order_id uuid, order_reference text, result_code text)",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.save_qb_product_presentation(uuid, uuid, timestamp with time zone, text, text, numeric, boolean, boolean, boolean, boolean)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "b91b82b30094b5f0d78cf99c70cb1dd9",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": false,
+    "authenticated": true
+  },
+  "public.create_qb17_internal_catalog_order_with_date(text, uuid, uuid, text, text, text, text, text, text, text, text, date, jsonb, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "7b3c0c7ee11b6f1e986887effb508dd7",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "TABLE(created_order_id uuid, order_reference text, result_code text)",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.create_qb_guest_catalog_order(text, text, text, text, text, text, text, text, text, text, text, text, jsonb, text, text, text, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "a5f7960075dc42228d12abfde38a8434",
+    "config": [
+      "search_path=pg_catalog, extensions, private"
+    ],
+    "result": "TABLE(created_order_id uuid, order_reference text, order_status text, order_created_at timestamp with time zone, result_code text)",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.create_qb17_guest_catalog_order(text, text, text, text, text, text, text, text, text, text, text, text, jsonb, text, text, text, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "ec7289d4ef7bbab2eef9e631590c33e4",
+    "config": [
+      "search_path=pg_catalog, extensions, private"
+    ],
+    "result": "TABLE(created_order_id uuid, order_reference text, order_status text, order_created_at timestamp with time zone, result_code text)",
+    "definer": true,
+    "authenticated": false
+  },
+  "public.update_qb_warehouse_purchase_draft(uuid, timestamp with time zone, numeric, numeric, uuid, text, uuid, numeric, text, text, numeric, uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "81226949de6397d691b081365527715f",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_preparation_origin_with_unit(uuid, integer, numeric, boolean, numeric, text, text, numeric, numeric, numeric, boolean, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "dc363b9bbd7dcd87811212ba61c060ee",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_delivery_origin_with_unit(uuid, integer, numeric, numeric, boolean, numeric, text, text, numeric, numeric, numeric, numeric, boolean, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "136cfb90c20bb07ad1c8c74e4cfb6d4f",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_product_with_units(uuid, boolean, text, text, uuid, uuid, uuid, uuid, numeric, text, text, boolean, boolean, text, integer, numeric, numeric, boolean)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "30aa70ee3f0acf7504429884fb4fe9d2",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.rectify_qb_confirmed_warehouse_purchase(uuid, timestamp with time zone, uuid, numeric, numeric, uuid, text, uuid, numeric, text, text, numeric, uuid, text, uuid)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "de98b2ce35d513f39d33bef74fa2bb60",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_product_with_units(uuid, boolean, text, text, uuid, uuid, uuid, uuid, numeric, text, text, boolean, boolean, text, integer, numeric, numeric, boolean, text)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "7a1c130b936c5c42d1f540d27553887d",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.create_qb_warehouse_purchase_draft(date, uuid, uuid, text, uuid, uuid, text, numeric, uuid, text, numeric, numeric, numeric, numeric, uuid, numeric, text, text, text, jsonb)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "9d4156a5cf8523db45357c544699d4b4",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_product_with_units(uuid, boolean, text, text, uuid, uuid, uuid, uuid, numeric, text, text, boolean, boolean, text, integer, numeric, numeric, boolean, text, boolean)": {
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "anon": false,
+    "body": "008b8a6a668d9cf1420eb6fbf464d6fd",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "uuid",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_preparation_origin_with_weight_snapshot(uuid, integer, numeric, boolean, numeric, uuid, numeric, boolean, text, text, numeric, numeric, numeric, boolean, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "7d660391c965194fe1ca3424b0c4082c",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_preparation_with_check_reset(uuid, integer, numeric, boolean, numeric, uuid, numeric, boolean, text, text, numeric, numeric, numeric, boolean, boolean, boolean, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "1af81059ef3f6930a654e0879d1f94b5",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  },
+  "public.save_qb_matrix_delivery_origin_with_weight_snapshot(uuid, integer, numeric, numeric, boolean, numeric, uuid, numeric, boolean, text, text, numeric, numeric, numeric, numeric, boolean, text)": {
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "anon": false,
+    "body": "65935f66009cf3c6fb53f3c6f044aad3",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "result": "jsonb",
+    "definer": true,
+    "authenticated": true
+  }
+}

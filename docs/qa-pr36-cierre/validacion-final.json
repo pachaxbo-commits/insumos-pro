@@ -1,0 +1,34 @@
+{
+  "completedAt": "2026-12-20T21:22:06.719658+00:00",
+  "typescript": true,
+  "lint": true,
+  "optimizedBuild": true,
+  "unitTests": {
+    "passed": 117,
+    "failed": 0,
+    "skipped": 0
+  },
+  "rpcSuites": {
+    "passed": 20,
+    "failed": 0
+  },
+  "authenticatedQA": "optimized-next-start",
+  "runtimeErrors": 0,
+  "responsiveWidths": [
+    390,
+    768,
+    1024,
+    1600
+  ],
+  "excel": true,
+  "printPDF": true,
+  "cuartillaKilograms": 2.7,
+  "historicalDataChangedByMigrations": false,
+  "backupRestorationVerified": true,
+  "productionReadOnly": true,
+  "productionMigrationCount": 152,
+  "plannedMigrationCount": 154,
+  "draftRequired": true,
+  "functionalScenariosPending": [],
+  "publicationAuthorized": false
+}

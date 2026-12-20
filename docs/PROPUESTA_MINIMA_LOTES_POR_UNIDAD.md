@@ -1,3 +1,5 @@
+> Cierre posterior: [QA integral de PR #36](CIERRE_PR36_MICA_20261220.md) y [publicación/recuperación](PUBLICACION_CONTROLADA_PR36.md). Este documento conserva el estado del 17/12.
+
 > Actualización 17/12/2026: existe una implementación en la rama de QA `codex/correcciones-operativas-20261217`, aún no publicada. Véase [informe y límites](CORRECCIONES_OPERATIVAS_20261217.md). El texto siguiente describe el baseline de Production 152.
 
 # Propuesta mínima: unidades físicas por lote (NO implementada)

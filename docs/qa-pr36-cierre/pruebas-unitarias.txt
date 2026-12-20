@@ -1,0 +1,218 @@
+Deferred commercial-unit to physical-weight contract: PASS
+✔ scripts\qb-deferred-unit-weight.test.mjs (161.6631ms)
+(node:19544) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/operational-matrix/origin-distribution.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Delivery source distribution scenarios: PASS
+✔ scripts\qb-delivery-origin-distribution.test.mjs (204.427ms)
+(node:22876) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/operational-matrix/delivery-origin-choice.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Automatic delivery source, audited undo, and preparation contract: PASS
+✔ scripts\qb-delivery-origin-ux.test.mjs (185.4867ms)
+✔ todos los productos muestran cantidad y peso sin depender de la bandera del catálogo (5.4093ms)
+✔ entrega sugiere peso de preparación solo para una entrega nueva sin confirmar (169.7569ms)
+✔ Entrega muestra la cobertura preparada por cantidad comercial sin marcar su propio check (0.5462ms)
+✔ SQL acepta peso manual, conserva auditoría y no modifica el catálogo ni recibos anteriores (0.3991ms)
+✔ hoja de compras tiene destino directo y costos permanece en el recibo (2.81ms)
+✔ peso medido sigue opcional y las líneas externas llegan al recibo (0.4211ms)
+PASS: las correcciones agrupadas utilizan una sola RPC transaccional y versionada
+✔ scripts\qb-grouped-order-correction.test.mjs (86.8902ms)
+(node:14724) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/inventory/kardex-attribution.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Kardex keeps delivery and reconciliation links instead of overwriting one by movement id (1.5976ms)
+✔ Kardex marks a link quantity that cannot be reconciled with the movement (0.2264ms)
+✔ a single matching delivery link remains unambiguous (0.3909ms)
+✔ screen and Excel render every association and flag ambiguous movements (0.3288ms)
+(node:8744) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/operational-matrix/form-scope.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+QB main-flow acceptance contracts: OK
+✔ scripts\qb-main-flow-acceptance.test.mjs (300.2523ms)
+(node:18960) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/market-sheet/model.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ una tabla comercial conserva demanda sin depender del peso y exporta números (123.079ms)
+✔ asigna una existencia compartida una sola vez y separa bases físicas independientes (1.0201ms)
+(node:2984) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/operational-matrix/line-state.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ preparation check completes only an empty amount and preserves a partial amount (1.1667ms)
+✔ unchecking restores only a quantity auto-filled by the checkbox (1.477ms)
+✔ the matrix sends the physical quantity directly and keeps the guarded legacy RPC (4.0352ms)
+✔ delivery receives an editable suggestion from preparation without verification (0.4157ms)
+✔ zero external preparation, edited quantity, and confirmed delivery are never overwritten (0.2224ms)
+✔ a confirmed preparation origin plan becomes an editable delivery suggestion without checking delivery (0.1922ms)
+✔ a zero-warehouse external preparation can suggest the planned delivery without auto-checking it (0.1799ms)
+✔ delivery checks can be checked and unchecked for only the selected grouped items (0.2739ms)
+✔ preparation coverage compares physical base units and reports short, exact, excess, and unknown (0.377ms)
+✔ delivery verification stays independent from preparation and round-trips its saved boolean (1.3524ms)
+✔ commercial coverage keeps a cuartilla separate from its measured 2.7 KG (0.4095ms)
+(node:2208) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/operational-matrix/quantity-units.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ arroz y fideo sin control de peso admiten KG, GR y ARROBA (2.5532ms)
+✔ cambiar la unidad de visualización no altera la cantidad guardada (0.3722ms)
+✔ conteo y volumen permiten unidades compatibles sin inventar pesos (0.3241ms)
+✔ usa la equivalencia histórica del pedido y presentaciones del mismo producto (0.2742ms)
+✔ una caja se convierte según su contenido, no como si fuera 1 kg (0.2187ms)
+✔ factores inválidos no producen conversiones ni divisiones por cero (0.2128ms)
+✔ la conversión del pedido usa el snapshot de cantidad física y nunca inventa factor 1 (0.3139ms)
+✔ unidades importadas antiguas no se tratan como equivalencias 1:1 (0.3286ms)
+✔ preparación y entrega conservan la unidad comercial original (1.8715ms)
+✔ el selector muestra una equivalencia sin sustituir la edición comercial (160.4016ms)
+✔ la unidad comercial original se guarda y se recupera en ambas etapas (4.4153ms)
+(node:18648) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/auth/roles.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ General de Configuración reutiliza gestión de usuarios protegida por Admin (3.2908ms)
+✔ Configuración General no amplía el acceso de otros perfiles (0.374ms)
+✔ Supervisor recibe campos operativos y costo base permitido, sin precios de venta (3.2002ms)
+✔ la proyección de Compras oculta totales a empleados y el Excel es administrativo (3.2992ms)
+✔ Supervisor puede operar Compras sin acceder a gastos ni totales globales (3.9076ms)
+✔ Supervisor recibe una proyección de Recibos sin agregados de rentabilidad (5.6407ms)
+✔ la migración habilita el RPC real de creación de recibos sin relajar validaciones (2.634ms)
+✔ la contraseña inicial solo se envía a Supabase Auth y nunca a perfil ni auditoría (1.9567ms)
+✔ la limpieza usa una RPC transaccional con la sesión del administrador (1.069ms)
+(node:5944) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/operational-matrix/form-scope.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ un pedido confirmado del mismo cliente sólo bloquea las filas en las que participa (1.0282ms)
+✔ dos clientes con dos productos conservan pedido y confirmación independientes (1.1172ms)
+QB operational matrix contracts: OK
+✔ scripts\qb-operational-matrix.test.mjs (85.7031ms)
+(node:22748) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/warehouse-purchases/model.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ purchase by commercial CARGA keeps commercial total independent from measured stock (1.8983ms)
+✔ selected order products are a live alphabetical view of the submitted line state (0.5671ms)
+✔ provision link opens the date-specific sheet and route reports data failures (1.9888ms)
+✔ delivery uses available warehouse stock without going negative and saves the remainder as pending (0.4536ms)
+✔ delivery records automatic origin and retains same-day reconciliation (0.6594ms)
+✔ receipt summary counts sending and payment state without inventing ledger movements (1.2994ms)
+✔ delivery exposes preparation review separately from physical delivery and confirms beside its order (0.7681ms)
+✔ provision shows commercial units and keeps cost entry off the operational sheet (1.4692ms)
+✔ WhatsApp fallback opens its final URL directly, without an about:blank placeholder (1.2444ms)
+✔ Kardex attributes real delivery movements to order snapshot customer in screen and Excel (0.5089ms)
+(node:10348) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/products/physical-unit-correction-classification.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK: la clasificación no confunde fruta con agua y deja ambiguos en revisión.
+✔ scripts\qb-physical-unit-classification.test.mjs (157.0863ms)
+(node:21608) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/products/physical-unit-correction-units.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK: KG/L remain available with exact legacy mappings; legacy, currency, invalid-factor and ambiguous units are excluded.
+✔ scripts\qb-physical-unit-correction-units.test.mjs (162.0438ms)
+PASS: edición posterior a Preparación protegida, versionada, auditada y con fecha fija serializada
+✔ scripts\qb-post-preparation-order-edit.test.mjs (98.8092ms)
+(node:11564) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/operational-matrix/preparation-origin-plan.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS: stock is allocated once across shared product lines and ambiguous units block planning
+PASS: preparation and delivery use automatic inventory allocation
+✔ scripts\qb-preparation-origin-plan.test.mjs (171.3948ms)
+(node:13020) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/qb-receipts/calculations.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ los cuatro porcentajes se suman una sola vez (1.5399ms)
+✔ subtotal, recargo y total mantienen la identidad contable (1.0808ms)
+✔ pedidos por importe aplican el porcentaje al importe fijo (0.2973ms)
+✔ los totales se redondean como moneda a dos decimales (0.2791ms)
+(node:5656) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/qb-receipts/cost-basis.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS: decimal cost bases, LB normalization, pending/ambiguous cost guards, independent sale, and migration security contract
+✔ scripts\qb-receipt-cost-basis.test.mjs (248.692ms)
+(node:12408) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/qb-receipts/workbook.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ el recibo conserva unidades comerciales y peso original conocido (34.833ms)
+✔ un recibo histórico no inventa unidad comercial ni unidad original de peso (0.3809ms)
+✔ documentos imprimibles usan las mismas columnas descriptivas (5.1611ms)
+✔ la copia imprimible con costos exige Administración y la exportación del cliente conserva su vista (1.1938ms)
+✔ el Excel conserva snapshots y reserva costo y margen para la copia interna (86.6647ms)
+(node:4392) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/qb-receipts/line-pricing.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ un cero predeterminado sin historial no se trata como costo confirmado (1.3884ms)
+✔ cada producto calcula costo, precio, venta y utilidad independientes (2.0207ms)
+✔ decimales, periódicos, cero y valores inválidos (0.6659ms)
+✔ pedido por Bs conserva la venta fija y calcula utilidad desde costo (0.479ms)
+✔ el punto de entrada de costo conserva total efectivo y costo unitario (0.2996ms)
+✔ resumen mensual y general: ratio de sumas, aislamiento de clientes (0.9676ms)
+✔ dos clientes y dos pedidos: cambiar exigencia afecta solo su producto (1.4747ms)
+✔ migración conserva modo histórico, factores por línea y RPCs con rol (1.5259ms)
+✔ borradores nuevos aceptan entregas históricas sin depender del editor legacy (1.2178ms)
+✔ referencia de venta por arroba usa unidad física o peso medido (0.5203ms)
+✔ referencias por arroba usan 11,25 kg por arroba desde KG físico sin peso adicional (0.2031ms)
+✔ tarifa directa por arroba conserva su importe y exige la unidad canónica (0.1685ms)
+✔ la unidad de precio guardada prevalece aunque la tarifa sea independiente del catálogo (0.1378ms)
+✔ la referencia de venta prioriza la tarifa configurada por arroba sin cambiar el total del recibo (0.2248ms)
+✔ producto sin stock en bodega inicia pendiente en Bs 0 sin heredar costo (1.1107ms)
+✔ costo FIFO de un lote valorizado conserva la tarifa unitaria real (0.3219ms)
+✔ caso obligatorio FIFO de dos lotes: 2 kg a Bs 10 y 3 kg a Bs 14 = Bs 12,40/kg (0.244ms)
+✔ consumo parcial historico sin costo o entrega mixta externa deja tarifa pendiente sin inventar ceros (0.2425ms)
+✔ referencias comerciales usan entregado y snapshots válidos sin un pesaje nuevo (0.6572ms)
+✔ un cero físico explícito conserva costo conocido; un cero heredado queda pendiente (0.2636ms)
+(node:13872) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/market-sheet/model.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ the provision sheet keeps one row per commercial unit (17.7084ms)
+✔ the generated file is a real printable Excel workbook (171.1379ms)
+✔ the provision sheet keeps fully delivered, partial, and pending lines for all customers (29.5175ms)
+✔ different base-unit snapshots remain separate and never reuse the same stock balance (1.2058ms)
+✔ base-unit edits are converted back to each line's captured request unit (0.2513ms)
+✔ delivery display units never relabel an original commercial quantity without a verified conversion (32.8047ms)
+✔ the provision workbook hides actual-weight and cost columns while preserving customer units (24.6ms)
+✔ the provision sheet renders requested quantities only while server actions keep grouped-write guards (7.8032ms)
+✔ receipt enhancements stay manual and do not alter order state (4.1418ms)
+✔ actual-weight receipt lines keep their pricing unit without becoming amount orders (2.9303ms)
+(node:11408) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/units/compatibility.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Caso 1: ARROBA -> KG canónico y legacy resuelven 11.25 sin pedir medición extra (2.2734ms)
+✔ Caso 2: CAJA, SACO, PAQUETE, UNIDAD -> KG con controlsActualWeight=true usan medición diferida (1.6251ms)
+✔ Caso 3: inventario en UNIDAD permite UNIDAD -> UNIDAD pero bloquea KG/ARROBA y CAJA sin presentación (0.7922ms)
+✔ Unidades monetarias y galón legacy sin equivalencia se rechazan sin inventar factores (0.3314ms)
+✔ Caso 4: diagnóstico exacto de pedidos históricos corruptos (PAPA 2 ARROBA=2 KG y TOMATE 2 CAJA=2 KG) (1.1379ms)
+✔ recorded commercial labels have no physical factor and cannot convert into count inventory (0.2928ms)
+✔ confirmed purchase rectification is administrator-only, transactional, audited, and idempotent (2.5894ms)
+✔ rectification compensates stock/FIFO and blocks unsafe downstream dependencies (0.8293ms)
+✔ replacement FIFO source gets deterministic ordering even inside one transaction (0.4046ms)
+✔ server action checks administrator role and the warehouse purchase UI exposes the audit flow (0.3932ms)
+✔ PostgreSQL contract covers success, compensation, idempotency, permissions, and consumed lot rejection (0.2988ms)
+(node:9972) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Raumzeit/.codex/worktrees/qb-correcciones-20261217/insumos-pro/src/lib/operational-matrix/weight-measurement.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Raumzeit\.codex\worktrees\qb-correcciones-20261217\insumos-pro\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+weight measurement snapshot contract: PASS
+✔ scripts\qb-weight-measurement.test.mjs (298.0703ms)
+ℹ tests 117
+ℹ suites 0
+ℹ pass 117
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4576.4796

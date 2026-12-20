@@ -322,3 +322,11 @@ test("referencias comerciales usan entregado y snapshots válidos sin un pesaje 
  assert.equal(resolveReceiptHistoricalBaseKilograms({...proof,source_kind:"product_presentation",source_label:"CAJA",product_presentation_id:"fixed"},"p","legacy",units),1);
  assert.equal(resolveReceiptHistoricalBaseKilograms(proof,"other","legacy",units),null);
 });
+
+
+test("un cero físico explícito conserva costo conocido; un cero heredado queda pendiente",()=>{
+ const base={deliveredQuantity:1,warehouseQuantity:1,consumptions:[{quantityConsumed:1,unitCost:0,costStatus:"known"}]};
+ assert.equal(calculateFifoReceiptLineCost(base).status,"pending_unknown_cost");
+ const physical=calculateFifoReceiptLineCost({...base,consumptions:[{...base.consumptions[0],physicalUnitId:"kg"}]});
+ assert.equal(physical.status,"ready");assert.equal(physical.costTotal,"0.00000000");
+});

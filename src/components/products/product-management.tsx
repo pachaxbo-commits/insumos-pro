@@ -230,22 +230,29 @@ export function StockAdjustmentDialog({
   history,
   canManage,
   compact = false,
+  physicalBalances = [],
+  originalUnitSymbol = "Unidad original",
 }: {
   product: Pick<ProductWithRelations, "id" | "name" | "stock_current">;
   history: Array<{ id: string; movement_type: string; quantity: number; stock_before: number; stock_after: number; reason: string; created_at: string; created_by: string | null; created_by_name: string | null }>;
   canManage: boolean;
   compact?: boolean;
+  physicalBalances?:Array<{unitId:string;unitSymbol:string;quantity:number}>;
+  originalUnitSymbol?:string;
 }) {
   const [state, formAction, pending] = useActionState(createInventoryMovementAction, initialState);
   const [type, setType] = useState("entrada");
   const [quantity, setQuantity] = useState("");
-  const current = Number(product.stock_current ?? 0);
+  const [physicalUnit,setPhysicalUnit]=useState("");
+  const [operationKey,setOperationKey]=useState("");
+  const selectedBalance=physicalBalances.find(b=>b.unitId===physicalUnit);
+  const current = selectedBalance?.quantity ?? Number(product.stock_current ?? 0);
   const amount = Number(quantity) || 0;
   const result = type === "ajuste" ? amount : type === "salida" || type === "merma" ? current - amount : current + amount;
   const typeLabel = type === "ajuste" ? "Corrección por conteo físico" : type === "entrada" ? "Ingreso de inventario" : "Salida de inventario";
   if (!canManage) return null;
   return (
-    <Dialog>
+    <Dialog onOpenChange={open=>{if(open)setOperationKey(crypto.randomUUID());}}>
       <DialogTrigger asChild>
         {compact ? (
           <Button
@@ -265,17 +272,22 @@ export function StockAdjustmentDialog({
         )}
       </DialogTrigger>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader><DialogTitle>Ajustar stock · {product.name}</DialogTitle><DialogDescription>El movimiento queda registrado y no modifica costos ni lotes de compras.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Ajustar stock · {product.name}</DialogTitle><DialogDescription>{selectedBalance?"El ajuste conserva la unidad seleccionada y la trazabilidad de los lotes. Un ingreso sin costo quedará pendiente de valorización en Recibos.":"El movimiento queda registrado en la unidad original del producto."}</DialogDescription></DialogHeader>
         <form action={formAction} className="space-y-4">
           <input type="hidden" name="product_id" value={product.id} />
+          <input type="hidden" name="physical_unit_id" value={physicalUnit}/>
+          <input type="hidden" name="expected_stock" value={current}/>
+          <input type="hidden" name="operation_key" value={operationKey}/>
+          {physicalBalances.length>0&&<label className="grid gap-2 text-sm">Unidad del saldo<select aria-label="Unidad del saldo" value={physicalUnit} onChange={event=>{setPhysicalUnit(event.target.value);setOperationKey(crypto.randomUUID());}} className="rounded border p-2"><option value="">{originalUnitSymbol} · saldo original</option>{physicalBalances.map(b=><option key={b.unitId} value={b.unitId}>{b.unitSymbol}</option>)}</select></label>}
+          {selectedBalance&&result>current&&<label className="grid gap-2 text-sm">Costo por {selectedBalance.unitSymbol} (opcional)<Input name="unit_cost" aria-label="Costo del ajuste" onChange={()=>setOperationKey(crypto.randomUUID())} type="number" min="0" step="0.00000001" placeholder="Sin costo conocido"/></label>}
           <input type="hidden" name="reason" value={typeLabel} />
           <FormMessage state={state} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2"><Label>Tipo de movimiento</Label><select name="movement_type" value={type} onChange={(e) => setType(e.target.value)} className="flex h-10 w-full rounded-xl border bg-white px-3 text-sm"><option value="entrada">Ingreso de inventario</option><option value="salida">Salida de inventario</option><option value="ajuste">Corrección por conteo físico</option></select></div>
-            <div className="space-y-2"><Label htmlFor={`stock-qty-${product.id}`}>{type === "ajuste" ? "Stock contado" : "Cantidad"}</Label><Input id={`stock-qty-${product.id}`} name="quantity" type="number" min="0" step="0.001" value={quantity} onChange={(e) => setQuantity(e.target.value)} required className="rounded-xl" /></div>
+            <div className="space-y-2"><Label>Tipo de movimiento</Label><select name="movement_type" value={type} onChange={(e) => {setType(e.target.value);setOperationKey(crypto.randomUUID());}} className="flex h-10 w-full rounded-xl border bg-white px-3 text-sm"><option value="entrada">Ingreso de inventario</option><option value="salida">Salida de inventario</option><option value="ajuste">Corrección por conteo físico</option></select></div>
+            <div className="space-y-2"><Label htmlFor={`stock-qty-${product.id}`}>{type === "ajuste" ? "Stock contado" : "Cantidad"}</Label><Input id={`stock-qty-${product.id}`} name="quantity" type="number" min="0" step={selectedBalance?"0.000001":"0.001"} value={quantity} onChange={(e) => {setQuantity(e.target.value);setOperationKey(crypto.randomUUID());}} required className="rounded-xl" /></div>
           </div>
           <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-sm"><div><p className="text-muted-foreground">Stock anterior</p><p className="font-semibold">{formatNumber(current)}</p></div><div><p className="text-muted-foreground">Stock resultante</p><p className={cn("font-semibold", result < 0 ? "text-rose-600" : "text-emerald-700")}>{formatNumber(result)}</p></div></div>
-          <div className="space-y-2"><Label htmlFor={`stock-notes-${product.id}`}>Notas (opcional)</Label><Textarea id={`stock-notes-${product.id}`} name="notes" placeholder="Detalle del conteo o autorización" className="rounded-xl" /></div>
+          <div className="space-y-2"><Label htmlFor={`stock-notes-${product.id}`}>Notas (opcional)</Label><Textarea id={`stock-notes-${product.id}`} name="notes" onChange={()=>setOperationKey(crypto.randomUUID())} placeholder="Detalle del conteo o autorización" className="rounded-xl" /></div>
           <DialogFooter><Button type="submit" disabled={pending} className="rounded-xl">{pending ? "Guardando..." : "Confirmar movimiento"}</Button></DialogFooter>
         </form>
         <div className="border-t pt-4"><p className="mb-2 flex items-center gap-2 text-sm font-medium"><History className="size-4" /> Historial reciente</p>{history.length ? <div className="space-y-2 text-xs">{history.map((movement) => <div key={movement.id} className="rounded-lg border px-3 py-2"><div className="flex items-center justify-between"><span className="font-medium">{movement.movement_type} · {movement.reason}</span><span className="text-muted-foreground">{formatNumber(movement.stock_before)} → {formatNumber(movement.stock_after)}</span></div><div className="mt-1 text-muted-foreground">{new Intl.DateTimeFormat("es-BO", { dateStyle: "short", timeStyle: "short" }).format(new Date(movement.created_at))} · {movement.created_by_name ?? "Usuario no disponible"}</div></div>)}</div> : <p className="text-xs text-muted-foreground">Todavía no hay movimientos registrados.</p>}</div>
