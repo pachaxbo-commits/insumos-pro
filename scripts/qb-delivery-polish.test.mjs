@@ -74,7 +74,8 @@ test("hoja de compras tiene destino directo y costos permanece en el recibo", ()
   assert.doesNotMatch(receipts, /Las 2 tablas solicitadas|Tabla 1 ·|Tabla 2 ·/);
   assert.match(receipts, /TabsTrigger value="costos"/);
   assert.match(market, /name="date"/);
-  assert.match(market, /Comercial \/ Inv\./);
+  assert.doesNotMatch(market, /Comercial \/ Inv\.|Pedido comercial|Inv:/);
+  assert.match(market, /row\.commercialUnitLabel/);
   assert.match(market, /A PROVISIONAR/);
   assert.doesNotMatch(market, /COSTO DE PROVISIÓN/);
   assert.match(market, /model\.customerLineCounts/);

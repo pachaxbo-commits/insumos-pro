@@ -1,0 +1,102 @@
+classified_receipts_e2e_rollback.sql
+A|Producto de recepcion temporal creado
+B|Tres productos resultado temporales creados
+C|Carga configurada como 10 arrobas y 112.5 kg
+D|Diez cargas guardadas como cantidad de origen
+E|Distribucion variable 50/30/20 guardada
+F|Cantidad clasificada conserva exactamente 1125 kg
+G|Movimientos 562.5, 337.5 y 225 kg verificados
+H|Producto de entrada conserva stock cero y no tiene movimiento
+I|Precios QA independientes asignados solo dentro de la transaccion
+J|Pedido temporal de papa grande creado
+K|Cantidad preparada real de 1.5 kg guardada
+L|Preparacion no modifica stock
+M|Entrega descuenta exactamente 1.5 kg
+N|Recibo temporal generado y emitido
+O|Precio independiente y snapshot de papa grande verificados
+P|Reintentos no duplican movimientos
+Q|Tomate: 5 cajas producen 125 kg
+R|Vaina: 2 sacos producen 42.75 kg
+
+qb_commercial_memory_rollback.sql
+NOTICE:  PASS five simple-use scenarios: fixed CAJA without weighing, variable SACO measured once, count plus documentary mass, ARROBA/KG, different sack weights; idempotence, FIFO, prices and permissions
+
+qb_commercial_quantity_sale_rollback.sql
+NOTICE:  PASS Cuartilla QA: commercial 1, measured 2.721552 KG, warehouse 2.722 at original precision, sale Bs 27, FIFO remains unvalued until explicit receipt cost
+NOTICE:  PASS Pimenton QA: commercial 8, measured 5.443104 KG, warehouse 8 at original precision, sale Bs 80, FIFO remains unvalued until explicit receipt cost
+NOTICE:  PASS Parcial QA: commercial 25, measured 11.339800 KG, warehouse 20 at original precision, sale Bs 250, FIFO remains unvalued until explicit receipt cost
+
+qb_delivery_origin_contract_rollback.sql
+
+qb_delivery_undo_rollback.sql
+NOTICE:  PASS A: stock/FIFO compensados; movimientos originales intactos; segunda llamada sin duplicados
+NOTICE:  PASS ROLE: usuario inventario rechazado; pedido y stock intactos
+NOTICE:  PASS ROLLBACK: error in audit insert reverted stock, confirmation and compensations atomically
+NOTICE:  PASS B: pendiente cancelado; compra posterior quedó disponible y no descontó pedido anulado
+NOTICE:  PASS C: salida de almacén y conciliación parcial compensadas; cantidad restante cancelada
+NOTICE:  PASS D: conciliación completa compensada; lote de retorno FIFO mantiene costo y saldo
+NOTICE:  PASS E: borrador desvinculado; recibo emitido inalterado y protegido
+NOTICE:  PASS F: segundo ciclo tiene nuevos movimientos; repetición idempotente no duplicó stock/FIFO
+
+qb_entregador_admin_role_rollback.sql
+10000000-0000-0000-0000-000000000001
+
+
+10000000-0000-0000-0000-000000000003
+
+qb_fifo_oldest_lot_rollback.sql
+00000000-0000-4000-8000-00000000a002
+00000000-0000-4000-8000-00000000a001
+00000000-0000-4000-8000-00000000f001
+00000000-0000-4000-8000-00000000f002
+00000000-0000-4000-8000-00000000e001
+{"id": "04447f36-082a-4d10-93d5-53491ef8df47", "row_version": 1, "display_unit_id": "original", "actual_weight_kg": null, "order_updated_at": "2026-12-20T21:18:15.717795+00:00", "delivered_base_quantity": 9.000000, "source_origin_confirmed": true}
+00000000-0000-4000-8000-00000000e101
+
+qb_measured_capture_rollback.sql
+NOTICE:  PASS SACO/KG, fixed box measured override, independent total, cost/FIFO, LIBRA, manual preservation, conflict, atomic count/mass rejection and reconfirmation
+
+qb_measured_fifo_receipt_rollback.sql
+NOTICE:  PASS complete RPC flow: 2 KG x Bs 10 + 3 KG x Bs 14 = Bs 62; FIFO Bs 12.40/KG, reference Bs 139.50/ARROBA, sale Bs 68.20, profit Bs 6.20
+
+qb_operational_matrix_acceptance_rollback.sql
+
+qb_operational_matrix_workflow_rollback.sql
+
+qb_receiving_presentation_rollback.sql
+PASS: Carga exclusiva de recepcion, 112.5 kg y distribucion 0/60/40
+
+qb_safe_physical_unit_correction_rollback.sql
+00000000-0000-4000-8000-00000000a301
+00000000-0000-4000-8000-00000000c301
+f0e61919-9bf8-4f2d-b58a-19fa50812a62
+f0e61919-9bf8-4f2d-b58a-19fa50812a62
+
+qb_site_sales_report_rollback.sql
+
+qb_standard_presentation_rollback.sql
+
+qb_unmeasured_commercial_purchase_rollback.sql
+00000000-0000-4000-8000-00000000a401
+authenticated
+00000000-0000-4000-8000-00000000e402
+00000000-0000-4000-8000-00000000e401
+PASS: 5 CARGAS × Bs 600 stays Bs 3000; only measured 75 KG enter stock
+
+qb_warehouse_operating_expenses_rollback.sql
+2
+0
+1
+1
+
+qb_warehouse_purchase_rectification_rollback.sql
+00000000-0000-4000-8000-00000000a701
+00000000-0000-4000-8000-00000000f701
+00000000-0000-4000-8000-00000000e701
+00000000-0000-4000-8000-00000000a702
+
+qb_physical_inventory_basis_rollback.sql
+NOTICE:  PASS SACO -> 45 KG draft/reconfirm; FIFO 21 KG Bs 210; balance 24 KG + original 5 UNIT unchanged; receipt 1 SACO
+
+qb_physical_operations_complete_rollback.sql
+NOTICE:  PASS edits before/after prep, partial 3 KG FIFO Bs 34, replayed reversal, 5 KG FIFO Bs 62, adjustments, pending/reconciliation/reversal per unit, cancellation, receipt and Kardex

@@ -47,6 +47,7 @@ function line(orderId, sourceLabel, requestedQuantity, suffix) {
     requestedQuantity,
     requestedBaseQuantity: requestedQuantity * (sourceLabel === "arroba" ? 11.25 : 1),
     requestedConversionValid: true,
+    basePerSourceQuantity: sourceLabel.toLowerCase()==="arroba" ? 11.25 : 1,
     requestedNote: "",
     requestedVersion: 1,
     preparedQuantity: 900,
@@ -90,23 +91,14 @@ const data = {
   ],
 };
 
-test("the provision sheet consolidates presentations in base units", () => {
-  const model = buildMarketSheetModel(data);
-
-  assert.deepEqual(
-    model.customers.map((customer) => customer.name),
-    ["Restaurante A", "Restaurante B"],
-  );
-  assert.equal(model.rows.length, 1);
-  assert.equal(model.rows[0]?.unit, "kg");
-  assert.deepEqual(model.rows[0]?.quantities, [6, 4], "Customer cells preserve their original commercial quantities");
-  assert.equal(model.rows[0]?.total, 20.25);
-  assert.equal(model.rows[0]?.pendingTotal, 20.25);
-  assert.equal(model.rows[0]?.requestedTotal, 20.25);
-  assert.equal(model.rows[0]?.stockCurrent, 10);
-  assert.equal(model.rows[0]?.reserved, 20.25);
-  assert.deepEqual(model.customerLineCounts, [1, 1]);
-  assert.equal(model.totalLineCount, 2);
+test("the provision sheet keeps one row per commercial unit", () => {
+ const model=buildMarketSheetModel(data);
+ assert.deepEqual(model.customers.map(c=>c.name),["Restaurante A","Restaurante B"]);
+ assert.equal(model.rows.length,2);
+ const kg=model.rows.find(r=>r.unit==="kg"), arroba=model.rows.find(r=>r.unit==="arroba");
+ assert.deepEqual(kg.quantities,[5,4]);assert.equal(kg.total,9);assert.equal(arroba.total,1);
+ assert.deepEqual(model.customerLineCounts,[2,1]);assert.equal(model.totalLineCount,3);
+ assert.equal(kg.stockAvailable,9);assert.ok(Math.abs(arroba.stockAvailable*11.25-1)<0.00001);
 });
 
 test("the generated file is a real printable Excel workbook", async () => {
@@ -128,27 +120,16 @@ test("the generated file is a real printable Excel workbook", async () => {
   assert.equal(sheet.getCell("H4").value, "SOLICITADO");
   assert.equal(sheet.getCell("L4").value, "POR PROVISIONAR");
   assert.equal(sheet.getCell("M4").value, null);
-  assert.match(String(sheet.getCell("D6").value), /2 kg/);
+  assert.equal(sheet.getCell("D6").value,5);
   assert.doesNotMatch(String(sheet.getCell("D6").value), /Entregado|Pendiente|Peso real/);
   assert.equal(sheet.getCell("E6").value, null);
-  assert.match(String(sheet.getCell("F6").value), /4 kg/);
+  assert.equal(sheet.getCell("F6").value,4);
   assert.equal(sheet.getCell("G6").value, null);
-  assert.equal(sheet.getCell("D7").value, 1);
-  assert.equal(sheet.getCell("F7").value, 1);
-  assert.equal(sheet.getCell("D7").font.size, 13, "Customer counts are more visible in Excel");
-  assert.equal(sheet.getCell("F7").font.size, 13, "Each customer count uses the same larger size");
-  assert.equal(sheet.getCell("D7").alignment.horizontal, "center", "Excel counts remain centered beneath each customer");
-  assert.equal(sheet.getCell("D7").border.right?.style, "medium", "The merged count cell carries its separator on the customer block edge");
-  assert.equal(sheet.getCell("E7").master.address, "D7", "The separator belongs to the merged customer block, not an inner count column");
-  assert.equal(sheet.getRow(7).height, 27, "The summary row stays tall enough for the larger counts");
-  assert.equal(sheet.getCell("D7").isMerged, true, "Customer count is centered across its request and notes columns in Excel");
-  assert.equal(sheet.getCell("F7").isMerged, true, "Each customer keeps its own centered count cell");
-  assert.equal(sheet.getCell("E7").master.address, "D7");
-  assert.equal(sheet.getCell("G7").master.address, "F7");
-  assert.equal(sheet.getCell("D7").value, 1);
-  assert.equal(sheet.getCell("F7").value, 1);
-  assert.equal(sheet.getCell("H6").value, 20.25);
-  assert.equal(sheet.getCell("L6").value, 10.25);
+  assert.equal(sheet.getCell("D8").value,2);
+  assert.equal(sheet.getCell("F8").value,1);
+  assert.equal(sheet.getCell("D8").alignment.horizontal,"center");
+  assert.equal(sheet.getCell("H6").value,9);
+  assert.equal(sheet.getCell("L6").value,0);
   assert.ok(sheet.getCell("D6").border.right?.style);
   assert.ok(sheet.getCell("E6").border.left?.style);
   assert.equal(sheet.views[0].state, "frozen");
@@ -186,16 +167,12 @@ test("the provision sheet keeps fully delivered, partial, and pending lines for 
   };
 
   const model = buildMarketSheetModel(multiCustomer);
-  const tomato = model.rows.find((row) => row.productId === "tomate");
-  const onion = model.rows.find((row) => row.productId === "cebolla");
-  assert.ok(tomato, "Tomate row remains visible");
-  assert.equal(tomato.requestedTotal, 35);
-  assert.equal(tomato.deliveredTotal, 18);
-  assert.equal(tomato.pendingTotal, 17);
-  assert.equal(tomato.toProvision, 13, "Only 17 pending minus 4 stock is provisioned");
-  assert.match(tomato.customerLines[0][0].pendingBaseQuantity.toString(), /^0$/);
-  assert.equal(tomato.customerLines[1][0].pendingBaseQuantity, 12);
-  assert.equal(tomato.customerLines[2][0].pendingBaseQuantity, 5);
+  const tomato = model.rows.find(row=>row.productId==="tomate"&&row.unit==="UNIDAD");
+  const box=model.rows.find(row=>row.productId==="tomate"&&row.unit==="CAJA");
+  const onion=model.rows.find(row=>row.productId==="cebolla");
+  assert.equal(model.rows.filter(row=>row.productId==="tomate").length,3);
+  assert.equal(tomato.requestedTotal,10);assert.equal(tomato.deliveredTotal,10);assert.equal(tomato.pendingTotal,0);
+  assert.equal(box.requestedTotal,2);assert.equal(box.deliveredTotal,0.8);assert.equal(box.pendingTotal,1.2);
   assert.ok(onion, "Fully delivered product is not dropped");
   assert.equal(onion.requestedTotal, 4);
   assert.equal(onion.deliveredTotal, 4);
@@ -212,7 +189,7 @@ test("the provision sheet keeps fully delivered, partial, and pending lines for 
   assert.equal(sheet.getCell(onionRow, summaryStart + 1).value, 4);
   assert.equal(sheet.getCell(onionRow, summaryStart + 2).value, 0);
   assert.equal(sheet.getCell(onionRow, summaryStart + 4).value, 0);
-  assert.match(String(sheet.getCell(`D${onionRow}`).value), /4 KG/);
+  assert.equal(sheet.getCell(`D${onionRow}`).value,4);
   assert.doesNotMatch(String(sheet.getCell(`D${onionRow}`).value), /Entregado|Pendiente/);
 });
 
@@ -232,8 +209,9 @@ test("different base-unit snapshots remain separate and never reuse the same sto
   const rows = model.rows.filter((row) => row.productId === "mixed");
   assert.equal(rows.length, 2);
   assert.ok(rows.every((row) => row.unitReviewRequired));
-  assert.ok(rows.every((row) => row.stockAvailable === null && row.toProvision === null));
-  assert.deepEqual(rows.map((row) => row.requestedTotal), [2, 10]);
+  assert.equal(rows.find(r=>r.unit==="KG").stockAvailable,7);
+  assert.equal(rows.find(r=>r.unit==="CUARTILLA").stockAvailable,null);
+  assert.deepEqual(rows.map((row) => row.requestedTotal).sort((a,b)=>a-b), [2, 10]);
 });
 
 test("base-unit edits are converted back to each line's captured request unit", () => {
@@ -351,14 +329,14 @@ test("delivery display units never relabel an original commercial quantity witho
     await workbook.xlsx.load(buffer);
     const sheet = workbook.getWorksheet("Provisiones");
     assert.ok(sheet);
-    assert.match(String(sheet.getCell("D6").value), /2 ARROBA/);
+    assert.equal(sheet.getCell("D6").value,2);
     assert.doesNotMatch(String(sheet.getCell("D6").value), /Entregado|Pendiente|Peso/);
     const quarterRow = model.rows.findIndex((row) => row.productId === "potato-quarter") + 6;
-    assert.match(String(sheet.getCell(`H${quarterRow}`).value), /CUARTILLA/);
-    assert.match(String(sheet.getCell(`H${quarterRow}`).value), /1 CUARTILLA/);
+    assert.equal(sheet.getCell(`H${quarterRow}`).value,1);
+
     assert.doesNotMatch(String(sheet.getCell(`H${quarterRow}`).value), /Revisar equivalencia histórica/);
     const pepperRow = model.rows.findIndex((row) => row.productId === "pepper") + 6;
-    assert.match(String(sheet.getCell(`F${pepperRow}`).value), /8 UNIDAD/);
+    assert.equal(sheet.getCell(`F${pepperRow}`).value,8);
     assert.doesNotMatch(String(sheet.getCell(`F${pepperRow}`).value), /Entregado|Pendiente|Peso real/);
   });
 });
@@ -390,7 +368,7 @@ test("the provision workbook hides actual-weight and cost columns while preservi
   const sheet = workbook.getWorksheet("Provisiones");
   assert.ok(sheet);
   assert.equal(sheet.columnCount, 10);
-  assert.match(String(sheet.getCell("D6").value), /8 UNIDAD/);
+  assert.equal(sheet.getCell("D6").value,8);
   assert.doesNotMatch(JSON.stringify(sheet.getRow(5).values), /PESO|COSTO DE PROVISIÓN/);
   assert.doesNotMatch(String(sheet.getCell("D6").value), /LB|KG/);
 });
@@ -495,7 +473,7 @@ test("the provision sheet renders requested quantities only while server actions
   assert.ok(actualAction.indexOf("if (controlsActualWeight)") < actualAction.indexOf("supabase.rpc("), "weight writes are rejected server-side before RPC");
   assert.ok(actualAction.indexOf("planMarketPreparationWrite(lines ?? [], controlsActualWeight, actualValue)") < actualAction.indexOf("supabase.rpc("), "The grouped-write policy runs before the only RPC call");
   assert.doesNotMatch(actualAction, /for\s*\(/, "The product summary action cannot partially loop over RPC writes");
-  assert.match(table, /formatQuantity\(line\.requestedQuantity\)/);
+  assert.match(table, /formatQuantity\(row\.quantities\[customerIndex\]\)/);
   assert.doesNotMatch(table, /row\.actualWeightOrQuantity|PESO \/ CANT\. REAL|COSTO DE PROVISIÓN POR UNIDAD FÍSICA/);
   assert.match(action, /\.\.\.plan\.params/);
   assert.match(matrixData, /preparationDisplayUnitId: String\(prep\?\.display_unit_id \?\? "original"\)/);

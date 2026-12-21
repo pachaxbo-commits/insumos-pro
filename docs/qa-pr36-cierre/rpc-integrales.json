@@ -1,0 +1,107 @@
+{
+  "qaDatabase": "qb_operativas153_integrity_20261219230031",
+  "tests": [
+    {
+      "test": "classified_receipts_e2e_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_commercial_memory_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_commercial_quantity_sale_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_delivery_origin_contract_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_delivery_undo_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_entregador_admin_role_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_fifo_oldest_lot_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_measured_capture_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_measured_fifo_receipt_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_operational_matrix_acceptance_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_operational_matrix_workflow_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_receiving_presentation_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_safe_physical_unit_correction_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_site_sales_report_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_standard_presentation_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_unmeasured_commercial_purchase_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_warehouse_operating_expenses_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_warehouse_purchase_rectification_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_physical_inventory_basis_rollback.sql",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "test": "qb_physical_operations_complete_rollback.sql",
+      "pass": true,
+      "exit": 0
+    }
+  ],
+  "passed": 20,
+  "failed": 0
+}

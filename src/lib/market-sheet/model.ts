@@ -17,6 +17,7 @@ export type MarketSheetLineRef = {
   preparationVersion: number;
   requestedQuantity: number;
   requestedUnitLabel: string;
+  requestedNote?: string;
   requestedBaseQuantity: number;
   physicalMeasurementRequired: boolean;
   pendingWeightMeasurement: boolean;
@@ -68,7 +69,7 @@ export type MarketSheetRow = {
   unitReviewRequired: boolean;
   productColor: string | null;
   unit: string;
-  /** Physical inventory unit symbol (explicit alias of `unit`). */
+  /** Physical balance symbol, kept separate from the commercial row unit. */
   inventoryUnitSymbol: string;
   /** Requested commercial units across customers in this row. */
   commercialUnits: string[];
@@ -84,7 +85,7 @@ export type MarketSheetRow = {
   provisionStatus: "ready" | "pending_weight" | "unit_review";
   /** Original commercial quantities in each customer's original units. */
   quantities: number[];
-  /** Base-unit aggregates; null means a stored conversion cannot be trusted. */
+  /** Commercial quantities per customer, independent of physical conversion. */
   requestedQuantities: Array<number | null>;
   deliveredQuantities: Array<number | null>;
   pendingQuantities: Array<number | null>;
@@ -106,45 +107,10 @@ export type MarketSheetRow = {
   lines: MarketSheetLineRef[];
 };
 
-export type CommercialMarketRow = {
-  key: string;
-  productName: string;
-  category: string;
-  unit: string;
-  quantities: number[];
-  total: number;
-  equivalence: string;
-};
-
-/** Commercial totals never participate in inventory allocation. */
-export function buildCommercialMarketRows(data: OperationalMatrixData, customers: MarketSheetCustomer[]): CommercialMarketRow[] {
-  const customerByOrder = new Map(customers.flatMap((customer, index) => customer.orderIds.map((id) => [id, index] as const)));
-  const rows = new Map<string, CommercialMarketRow>();
-  for (const line of data.lines) {
-    const customer = customerByOrder.get(line.orderId);
-    if (customer === undefined) continue;
-    // Identity includes the frozen factor: two boxes with different weights stay separate.
-    // Invalid snapshots remain individual lines; a label alone cannot prove equivalence.
-    const factor = line.physicalMeasurementRequired ? "variable" : line.requestedConversionValid
-      ? String(line.basePerSourceQuantity) : `review:${line.orderItemId}`;
-    const key = JSON.stringify([line.productId, line.sourceUnitId ?? null, line.presentationId ?? null,
-      line.sourceLabel, line.baseUnitId, factor]);
-    const row = rows.get(key) ?? { key, productName: line.productName, category: line.categoryName,
-      unit: line.sourceLabel, quantities: customers.map(() => 0), total: 0,
-      equivalence: line.physicalMeasurementRequired ? "Peso variable" : line.requestedConversionValid
-        ? `1 ${line.sourceLabel} = ${line.basePerSourceQuantity} ${line.baseUnitSymbol}` : "Revisar equivalencia" };
-    row.quantities[customer] = roundQuantity(row.quantities[customer] + line.requestedQuantity);
-    row.total = roundQuantity(row.total + line.requestedQuantity);
-    rows.set(key, row);
-  }
-  return [...rows.values()].sort((a,b) => a.category.localeCompare(b.category, "es") || a.productName.localeCompare(b.productName, "es") || a.unit.localeCompare(b.unit, "es"));
-}
-
 export type MarketSheetModel = {
   operationalDate: string;
   customers: MarketSheetCustomer[];
   rows: MarketSheetRow[];
-  commercialRows?: CommercialMarketRow[];
   totalLineCount: number;
   customerLineCounts: number[];
   costReferenceUnits: MarketSheetCostUnit[];
@@ -310,7 +276,7 @@ export function buildMarketSheetModel(
     if (productId) groupsPerProduct.set(productId, (groupsPerProduct.get(productId) ?? 0) + 1);
   }
 
-  const rows = [...rowGroups.entries()]
+  const physicalRows = [...rowGroups.entries()]
     .map(([key, lines]) => {
       const first = lines[0];
       const quantities = customers.map(() => 0);
@@ -444,6 +410,7 @@ export function buildMarketSheetModel(
           preparationVersion: l.preparationVersion,
           requestedQuantity: l.requestedQuantity,
           requestedUnitLabel: l.sourceLabel,
+          requestedNote: l.requestedNote,
           requestedBaseQuantity: effectiveRequestedBase,
           physicalMeasurementRequired: Boolean(l.physicalMeasurementRequired),
           pendingWeightMeasurement: linePendingWeight,
@@ -534,12 +501,13 @@ export function buildMarketSheetModel(
         left.unit.localeCompare(right.unit, "es"),
     );
 
+  const rows = commercialProvisionRows(data, customers, physicalRows);
+
   const customerLineCounts = customers.map(
     (_, index) => rows.filter((row) => row.quantities[index] > 0).length,
   );
 
   return {
-    commercialRows: buildCommercialMarketRows(data, customers),
     operationalDate: data.operationalDate,
     customers,
     rows,
@@ -547,4 +515,50 @@ export function buildMarketSheetModel(
     customerLineCounts,
     costReferenceUnits,
   };
+}
+
+/** Commercial demand is independent from inventory conversion or weighing.
+ * A shared physical balance is allocated once across compatible commercial rows. */
+function commercialProvisionRows(data: OperationalMatrixData, customers: MarketSheetCustomer[], physicalRows: MarketSheetRow[]): MarketSheetRow[] {
+  const orderCustomer = new Map(customers.flatMap((c,i)=>c.orderIds.map(id=>[id,i] as const)));
+  const groups = new Map<string, MatrixLine[]>();
+  for (const line of data.lines) {
+    if (!orderCustomer.has(line.orderId)) continue;
+    const key = JSON.stringify([line.productId, line.sourceUnitId ?? line.sourceLabel.trim().toUpperCase(), line.presentationId ?? null]);
+    groups.set(key,[...(groups.get(key) ?? []),line]);
+  }
+  const entries = [...groups].map(([key, lines])=>{
+    const first=lines[0];
+    const physical=physicalRows.find(r=>r.productId===first.productId && r.lines.some(l=>l.orderItemId===first.orderItemId))!;
+    const ids=new Set(lines.map(l=>l.orderItemId));
+    const refs=physicalRows.flatMap(r=>r.lines).filter(l=>ids.has(l.orderItemId));
+    const qty=customers.map(()=>0),delivered=customers.map(()=>0);
+    for(const line of lines){const i=orderCustomer.get(line.orderId)!;qty[i]+=line.requestedQuantity;delivered[i]+=line.deliveredQuantity;}
+    const requested=qty.reduce((a,b)=>a+b,0),done=delivered.reduce((a,b)=>a+b,0);
+    const factor=lines.every(l=>l.requestedConversionValid && !l.physicalMeasurementRequired && l.inventoryBaseUnitId===first.baseUnitId && l.baseUnitId===first.baseUnitId && l.basePerSourceQuantity>0 && Math.abs(l.basePerSourceQuantity-first.basePerSourceQuantity)<1e-9) ? first.basePerSourceQuantity : null;
+    const row: MarketSheetRow={...physical,key,commercialUnits:[first.sourceLabel],commercialUnitLabel:first.sourceLabel,unit:first.sourceLabel,
+      quantities:qty.map(roundQuantity),requestedQuantities:qty.map(roundQuantity),deliveredQuantities:delivered.map(roundQuantity),pendingQuantities:qty.map((v,i)=>roundQuantity(Math.max(v-delivered[i],0))),
+      customerLines:customers.map(c=>refs.filter(l=>c.orderIds.includes(l.orderId))),lines:refs,
+      requestedTotal:roundQuantity(requested),total:roundQuantity(requested),deliveredTotal:roundQuantity(done),pendingTotal:roundQuantity(qty.reduce((sum,v,i)=>sum+Math.max(v-delivered[i],0),0)),
+      stockAvailable:null,toProvision:null,isCoveredByStock:null};
+    return {row,factor,baseId:first.baseUnitId};
+  }).sort((a,b)=>a.row.category.localeCompare(b.row.category,'es') || a.row.productName.localeCompare(b.row.productName,'es') ||
+    Number(a.factor!==1)-Number(b.factor!==1) || a.row.commercialUnitLabel.localeCompare(b.row.commercialUnitLabel,'es'));
+  const productGroups=new Map<string,typeof entries>();
+  for(const entry of entries)productGroups.set(`${entry.row.productId}:${entry.baseId}`,[...(productGroups.get(`${entry.row.productId}:${entry.baseId}`)??[]),entry]);
+  for(const entries of productGroups.values()){
+    const compatible=entries.filter(e=>e.factor!==null);
+    // A scalar balance never covers two distinct physical bases.
+    if(new Set(compatible.map(e=>e.baseId)).size>1)continue;
+    let remaining=Math.max(compatible[0]?.row.stockCurrent ?? 0,0);
+    for(let i=0;i<compatible.length;i++){
+      const {row,factor}=compatible[i];const demand=(row.pendingTotal??0)*factor!;
+      const assigned=i===compatible.length-1 ? remaining : Math.min(remaining,demand);
+      row.stockAvailable=roundQuantity(assigned/factor!);
+      row.toProvision=roundQuantity(Math.max((row.pendingTotal??0)-row.stockAvailable,0));
+      row.isCoveredByStock=row.toProvision===0;
+      remaining=roundQuantity(Math.max(remaining-Math.min(remaining,assigned),0));
+    }
+  }
+  return entries.map(e=>e.row);
 }

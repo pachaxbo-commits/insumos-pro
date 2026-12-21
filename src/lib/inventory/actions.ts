@@ -16,6 +16,10 @@ const mutationRoles = new Set(["administrador", "inventario"]);
 
 const movementSchema = z.object({
   product_id: z.uuid("Selecciona un producto."),
+  physical_unit_id:z.preprocess(v=>v===""||v===undefined?null:v,z.uuid().nullable()),
+  expected_stock:z.preprocess(v=>v===""||v===undefined?null:v,z.coerce.number().finite().nullable()),
+  unit_cost:z.preprocess(v=>v===""||v===undefined?null:v,z.coerce.number().finite().min(0).max(999999999).nullable()),
+  operation_key:z.preprocess(v=>v===""||v===undefined?null:v,z.uuid().nullable()),
   movement_type: z.enum(["entrada", "salida", "ajuste", "merma"]),
   quantity: z.coerce
     .number()
@@ -35,9 +39,11 @@ const movementSchema = z.object({
     context.addIssue({ code: "custom", path: ["quantity"],
       message: "La cantidad debe ser mayor a cero." });
   }
-  if (Math.abs(value.quantity * 1000 - Math.round(value.quantity * 1000)) > 0.0000001) {
+  const scale=value.physical_unit_id?1e6:1000;
+  if(value.physical_unit_id&&(!value.operation_key||value.expected_stock===null))context.addIssue({code:"custom",path:["operation_key"],message:"Recarga el saldo antes de ajustar."});
+  if (Math.abs(value.quantity * scale - Math.round(value.quantity * scale)) > 0.0000001) {
     context.addIssue({ code: "custom", path: ["quantity"],
-      message: "La cantidad admite como máximo tres decimales." });
+      message: `La cantidad admite como máximo ${value.physical_unit_id?"seis":"tres"} decimales.` });
   }
 });
 
@@ -80,13 +86,9 @@ export async function createInventoryMovementAction(
     };
   }
 
-  const { data, error } = await access.supabase.rpc("register_inventory_movement", {
-    p_product_id: parsed.data.product_id,
-    p_movement_type: parsed.data.movement_type,
-    p_quantity: parsed.data.quantity,
-    p_reason: parsed.data.reason,
-    p_notes: parsed.data.notes,
-  });
+  const {data,error}=parsed.data.physical_unit_id
+    ? await access.supabase.rpc("register_qb_physical_inventory_adjustment",{p_product:parsed.data.product_id,p_unit:parsed.data.physical_unit_id,p_type:parsed.data.movement_type,p_quantity:parsed.data.quantity,p_expected_stock:parsed.data.expected_stock,p_unit_cost:parsed.data.unit_cost,p_reason:parsed.data.reason,p_notes:parsed.data.notes,p_key:parsed.data.operation_key})
+    : await access.supabase.rpc("register_inventory_movement",{p_product_id:parsed.data.product_id,p_movement_type:parsed.data.movement_type,p_quantity:parsed.data.quantity,p_reason:parsed.data.reason,p_notes:parsed.data.notes});
 
   if (error) {
     return { success: false, message: error.message };

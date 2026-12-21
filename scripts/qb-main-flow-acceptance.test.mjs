@@ -323,10 +323,10 @@ assert.match(creator, /name="operational_date"/);
 assert.match(creator, /type="date"/);
 assert.match(orderInput, /operationalDate/);
 assert.match(orderActions, /p_operational_date: parsed\.data\.operationalDate/);
-assert.match(
-  orderActions,
-  /create_qb17_internal_catalog_order_with_date/,
-);
+assert.match(orderActions, /save_qb_internal_order_commercial/);
+const atomicOrderWrapper=await read("supabase/migrations/20261216130000_qb_order_commercial_memory_atomic.sql");
+assert.match(atomicOrderWrapper, /create_qb17_internal_catalog_order_with_date/);
+assert.match(atomicOrderWrapper, /p_payload->>'p_operational_date'/);
 assert.match(deliveryDateMigration, /p_operational_date date/);
 assert.match(
   deliveryDateMigration,

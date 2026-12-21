@@ -10,6 +10,7 @@ export type StockProductRow = {
   stockMin: number;
   unitSymbol: string;
   isActive: boolean;
+  physicalBalances?: Array<{unitId:string; unitSymbol:string; quantity:number}>;
 };
 
 export type InventoryKardexFilters = {
@@ -99,6 +100,10 @@ export async function getStockProducts(): Promise<{ products: StockProductRow[];
     : { data: [] as Array<{ id: string; symbol: string }> };
   const symbols = new Map((unitsData ?? []).map((unit) => [unit.id, unit.symbol]));
   const settingsByProduct = new Map(settings.map((row) => [row.product_id, row]));
+  const {data: physicalData,error:physicalError}=await supabase.rpc("get_qb_physical_inventory_balances",{p_products:products.map(p=>p.id)});
+  if(physicalError)return {products:[],error:"No pudimos cargar los saldos por unidad física."};
+  const physical=(physicalData??[]) as Array<{product_id:string;unit_id:string;unit_symbol:string;quantity:number;basis:string}>;
+
   return {
     error: null,
     products: products.map((product) => {
@@ -113,6 +118,7 @@ export async function getStockProducts(): Promise<{ products: StockProductRow[];
         stockMin: Number(product.stock_min ?? 0),
         unitSymbol: unitId ? symbols.get(unitId) ?? "Unidad sin configurar" : "Unidad sin configurar",
         isActive: product.is_active,
+        physicalBalances:physical.filter(b=>b.product_id===product.id&&b.basis==="physical_lots").map(b=>({unitId:b.unit_id,unitSymbol:b.unit_symbol,quantity:Number(b.quantity)})),
       };
     }),
   };

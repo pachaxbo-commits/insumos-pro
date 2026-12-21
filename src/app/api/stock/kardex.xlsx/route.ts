@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
   sheet.getRow(4).font = { bold: true };
   sheet.views = [{ state: "frozen", ySplit: 4 }];
   sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, rows.length + 4), column: 14 } };
-  for (const column of [4,5,7,8]) sheet.getColumn(column).numFmt = "#,##0.###;[Red]-#,##0.###";
+  for (const column of [4,5,7,8]) sheet.getColumn(column).numFmt = "#,##0.######;[Red]-#,##0.######";
   sheet.getColumn(14).alignment = { wrapText: true, vertical: "top" };
   sheet.getColumn(10).alignment = { wrapText: true, vertical: "top" };
   sheet.getColumn(11).alignment = { wrapText: true, vertical: "top" };
@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
   }));
   summary.getRow(1).font = { bold: true };
   summary.views = [{ state: "frozen", ySplit: 1 }];
-  for (const column of [3,4,5,6,8]) summary.getColumn(column).numFmt = "#,##0.###;[Red]-#,##0.###";
+  for (const column of [3,4,5,6,8]) summary.getColumn(column).numFmt = "#,##0.######;[Red]-#,##0.######";
 
   const buffer = await workbook.xlsx.writeBuffer();
   const filename = `qb-kardex-${filters.dateFrom ?? "inicio"}-${filters.dateTo ?? "hoy"}.xlsx`;

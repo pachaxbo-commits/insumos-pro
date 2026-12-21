@@ -141,10 +141,11 @@ function formatDate(value: string | null) {
   return new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
-function formatQuantity(value: number) {
+function formatQuantity(value: number|null) {
+  if(value===null)return "—";
   return new Intl.NumberFormat("es-BO", {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 3,
+    maximumFractionDigits: 6,
   }).format(value);
 }
 

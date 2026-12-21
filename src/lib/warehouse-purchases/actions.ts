@@ -1,5 +1,6 @@
 "use server";
 
+import { savePhysicalWarehousePurchaseAction } from "./physical-actions";
 import { hasPurchaseCostPrecision } from "@/lib/warehouse-purchases/model";
 
 import { revalidatePath } from "next/cache";
@@ -85,6 +86,19 @@ export async function updateWarehousePurchaseAction(formData: FormData) {
   }
   if (parsed.data.effective_quantity !== null && parsed.data.effective_unit_id === null) {
     return { success: false, message: "Completa la cantidad y unidad física efectiva." };
+  }
+  if(parsed.data.effective_quantity!==null && parsed.data.effective_unit_id){
+    const physical=await supabase.rpc("get_qb_physical_purchase_inputs",{p_lines:[parsed.data.id]});
+    if(physical.error)return {success:false,message:physical.error.message};
+    const {data:original}=await supabase.from("qb_operational_warehouse_purchases").select("product_id,receipt_date,base_unit_id,source_label").eq("id",parsed.data.id).maybeSingle();
+    const {data:chosen}=await supabase.from("qb_units").select("dimension_id").eq("id",parsed.data.effective_unit_id).maybeSingle();
+    const {data:base}=await supabase.from("qb_units").select("dimension_id").eq("id",original?.base_unit_id??"").maybeSingle();
+    if(physical.data?.length || (chosen && base && chosen.dimension_id!==base.dimension_id)){
+      if(!original)return {success:false,message:"Compra no disponible."};
+      formData.set("product_id",original.product_id);formData.set("receipt_date",original.receipt_date);
+      if(!formData.get("physical_commercial_label"))formData.set("physical_commercial_label",parsed.data.commercial_label||original.source_label);
+      return savePhysicalWarehousePurchaseAction(formData);
+    }
   }
   const { error } = await supabase.rpc("update_qb_warehouse_purchase_draft", {
     p_line_id: parsed.data.id,

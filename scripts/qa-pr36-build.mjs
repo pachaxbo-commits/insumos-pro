@@ -1,0 +1,2 @@
+import {spawnSync} from 'node:child_process';import {writeFileSync} from 'node:fs';
+const r=spawnSync(process.execPath,['node_modules/next/dist/bin/next','build','--webpack'],{encoding:'utf8',maxBuffer:16*1024*1024});writeFileSync('docs/qa-pr36-cierre/build.txt',r.stdout+r.stderr);writeFileSync('docs/qa-pr36-cierre/build.json',JSON.stringify({command:'npm run build -- --webpack',exitCode:r.status,passed:r.status===0,completedAt:new Date().toISOString()},null,2));console.log(JSON.stringify({build:r.status===0,exitCode:r.status}));process.exitCode=r.status;

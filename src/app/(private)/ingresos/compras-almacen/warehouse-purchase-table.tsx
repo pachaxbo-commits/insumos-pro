@@ -5,6 +5,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
+import { savePhysicalWarehousePurchaseAction } from "@/lib/warehouse-purchases/physical-actions";
 import { createQbMerchandiseReceiptAction } from "@/lib/qb-ingresos/actions";
 import { annulWarehousePurchaseDraftAction, confirmWarehousePurchaseAction, rectifyConfirmedWarehousePurchaseAction, updateWarehousePurchaseAction } from "@/lib/warehouse-purchases/actions";
 import type { WarehouseOperatingExpense, WarehousePurchase } from "@/lib/warehouse-purchases/data";
@@ -17,6 +18,7 @@ type Product = { id: string; name: string; matrixColor: string | null; baseUnitI
 type Unit = { id: string; name: string; symbol: string; dimensionId: string; dimensionCode: string; factorToBase: number; isActive: boolean };
 type AllowedUnit = { id: string; productId: string; context: string; unitId: string | null; presentationId: string | null; isActive: boolean };
 type Presentation = { id: string; productId: string; name: string; symbol: string; baseUnitId: string; baseQuantity: number; conversionFactorToBase: number; isActive: boolean; allowPurchase: boolean };
+const canLoadPhysical = (unit:Unit) => unit.isActive && unit.factorToBase>0 && (unit.dimensionCode==="peso" || (unit.dimensionCode==="unidad" && unit.symbol==="UNIDAD") || (unit.dimensionCode==="volumen" && ["L","LITRO"].includes(unit.symbol)));
 const UNMEASURED_COMMERCIAL = "commercial:unmeasured";
 type Draft = { id: number; productId: string; purchaseOptionId: string; commercialLabel: string; quantity: string; unitPrice: string; referenceUnitId: string; referencePrice: string; referenceMode: "auto" | "manual"; effectiveQuantity: string; effectiveUnitId: string; observedWeight: string; observedWeightUnitId: string; notes: string };
 
@@ -86,7 +88,7 @@ export function WarehousePurchaseTable({ observations = [], date, rows, expenses
     const option = purchaseOptionsFor(draft.productId).find((item) => item.id === draft.purchaseOptionId);
     const product = products.find(item => item.id === draft.productId);
     if (draft.effectiveQuantity.trim()) return measuredPurchaseReference(draft.unitPrice, draft.quantity,
-      draft.effectiveQuantity, unitById.get(draft.effectiveUnitId || product?.baseUnitId || ""), unitById.get(draft.referenceUnitId), unitById.get(product?.baseUnitId ?? ""));
+      draft.effectiveQuantity, unitById.get(draft.effectiveUnitId || product?.baseUnitId || ""), unitById.get(draft.referenceUnitId), unitById.get(draft.effectiveUnitId || product?.baseUnitId || ""));
     return calculatedPurchaseReference(draft.unitPrice,
       purchaseReferenceSource(draft.productId, option, units, presentations), unitById.get(draft.referenceUnitId));
   }
@@ -109,9 +111,12 @@ export function WarehousePurchaseTable({ observations = [], date, rows, expenses
       observed_weight_value: draft.observedWeight, observed_weight_unit_id: draft.observedWeight ? draft.observedWeightUnitId : "",
       warehouse_purchase: "true",
     }).forEach(([key, value]) => form.set(key, value));
+    const selectedPhysical=unitById.get(draft.effectiveUnitId);
+    const independent=Boolean(draft.effectiveQuantity && selectedPhysical && canLoadPhysical(selectedPhysical));
+    form.set("physical_commercial_label",commercialLabel || (option?.unitId ? unitById.get(option.unitId)?.symbol : option?.presentationId ? presentationById.get(option.presentationId)?.symbol : undefined) || purchaseOptionLabel(draft.purchaseOptionId,draft.productId));
     startTransition(async () => {
       let result;
-      try { result = await createQbMerchandiseReceiptAction({ success: false }, form); }
+      try { result = independent ? await savePhysicalWarehousePurchaseAction(form) : await createQbMerchandiseReceiptAction({ success: false }, form); }
       catch { setMessage({text:"No se pudo comprobar el guardado. Conservamos tus datos; recarga y revisa los borradores antes de reintentar.",success:false}); return; }
       setMessage({ text: result.message ?? "", success: result.success });
       if (result.success) {
@@ -191,20 +196,21 @@ export function WarehousePurchaseTable({ observations = [], date, rows, expenses
             {drafts.map((draft, index) => {
               const product = products.find((item) => item.id === draft.productId);
               const purchaseUnits = purchaseOptionsFor(draft.productId);
-              const hasPhysicalBase = Boolean(product?.hasPhysicalBase);
-              const physicalUnits = units.filter(unit => unit.isActive && unit.dimensionId === product?.baseDimensionId && unit.dimensionCode !== "legacy_dump" && unit.factorToBase > 0);
+              const hasPhysicalBase = Boolean(product?.baseUnitId);
+              const physicalUnits = units.filter(canLoadPhysical);
               const measuredUnit = unitById.get(draft.effectiveUnitId || product?.baseUnitId || "");
               const source = purchaseReferenceSource(draft.productId, purchaseUnits.find(option => option.id === draft.purchaseOptionId), units, presentations);
               const estimated = source && product?.baseFactorToBase && Number(draft.quantity) > 0
                 ? Number(draft.quantity) * source.factorToBase / product.baseFactorToBase : null;
-              const measuredBase = normalizedPurchasePhysicalQuantity(draft.effectiveQuantity,measuredUnit,unitById.get(product?.baseUnitId ?? ""));
+              const measuredTarget = physicalUnits.find(u=>u.dimensionId===measuredUnit?.dimensionId && u.factorToBase===1);
+              const measuredBase = normalizedPurchasePhysicalQuantity(draft.effectiveQuantity,measuredUnit,measuredTarget);
               const auto = referenceFor(draft);
               const referencePrice = draft.referenceMode === "auto" ? auto?.toString() ?? "" : draft.referencePrice;
               const total = draft.quantity !== "" && draft.unitPrice !== "" ? purchaseTotal(Number(draft.quantity), Number(draft.unitPrice)) : 0;
               const previousLabels = observations.filter(item=>item.productId===draft.productId);
               const historicalEstimate = previousPurchaseEstimate(observations,draft.productId,draft.commercialLabel,Number(draft.quantity),product?.baseUnitId ?? "");
               const commercialOptions = hasPhysicalBase ? getUnmeasuredWarehousePurchaseOptions(draft.productId, allowedUnits, units, purchaseUnits) : [];
-              const measurementValid = !draft.effectiveQuantity || measuredBase !== null;
+              const measurementValid = !draft.effectiveQuantity || (Number(draft.effectiveQuantity)>0 && !!measuredUnit && canLoadPhysical(measuredUnit));
               const documentedValid = !draft.observedWeight || (Number(draft.observedWeight) > 0 && !!draft.observedWeightUnitId);
               const valid = measurementValid && documentedValid && !!draft.productId && !!draft.purchaseOptionId && (draft.purchaseOptionId !== UNMEASURED_COMMERCIAL || draft.commercialLabel.trim().length > 0) && Number(draft.quantity) > 0 && draft.unitPrice !== "" && Number(draft.unitPrice) >= 0;
               return <tr key={draft.id} className="border-t bg-emerald-50/40 align-top print:hidden">
@@ -214,19 +220,15 @@ export function WarehousePurchaseTable({ observations = [], date, rows, expenses
                 <td className="border-r p-2"><input aria-label={`Cantidad fila ${index + 1}`} type="number" min="0.000001" step="any" value={draft.quantity} onChange={(event) => updateDraft(draft.id, { quantity: event.target.value })} className="w-full rounded-md border px-2 py-2 text-right" /></td>
                 <td className="border-r p-2"><input aria-label={`Precio unitario fila ${index + 1}`} type="number" min="0" step="any" value={draft.unitPrice} onChange={(event) => updateDraft(draft.id, { unitPrice: event.target.value })} className="w-full rounded-md border px-2 py-2 text-right" /></td>
                 {showExpenses ? <td className="border-r p-2 text-right font-medium">{money(Number.isFinite(total) ? total : 0)}</td> : null}
-                <td className="border-r p-2"><div className="flex gap-1"><select aria-label={`Unidad de referencia fila ${index + 1}`} value={draft.referenceUnitId} onChange={(event) => updateDraft(draft.id, { referenceUnitId: event.target.value })} className="min-w-0 flex-1 rounded-md border px-1 py-2"><option value="">Sin definir</option>{referenceUnits.filter((unit) => unit.dimensionId === product?.baseDimensionId).map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select><input aria-label={`Precio referencial fila ${index + 1}`} type="number" min="0" step="any" value={referencePrice} onChange={(event) => updateDraft(draft.id, { referencePrice: event.target.value, referenceMode: "manual" })} className="w-20 rounded-md border px-1 py-2 text-right" /></div><span className="text-xs text-slate-500">{referencePrice !== "" ? `Bs ${money(Number(referencePrice))} / ${unitById.get(draft.referenceUnitId)?.symbol ?? ""} · ` : ""}{draft.referenceMode === "auto" && auto !== null ? "Calculado automáticamente" : draft.referenceMode === "manual" ? "Ingresado manualmente" : !draft.referenceUnitId ? "Referencia opcional" : "Falta una cantidad física o equivalencia compatible"}</span>{auto !== null && draft.referenceMode === "manual" ? <button type="button" onClick={() => updateDraft(draft.id, { referenceMode: "auto" })} className="ml-1 text-xs text-emerald-800 underline">Usar cálculo</button> : null}</td>
+                <td className="border-r p-2"><div className="flex gap-1"><select aria-label={`Unidad de referencia fila ${index + 1}`} value={draft.referenceUnitId} onChange={(event) => updateDraft(draft.id, { referenceUnitId: event.target.value })} className="min-w-0 flex-1 rounded-md border px-1 py-2"><option value="">Sin definir</option>{referenceUnits.filter((unit) => unit.dimensionId === (measuredUnit?.dimensionId ?? product?.baseDimensionId)).map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>)}</select><input aria-label={`Precio referencial fila ${index + 1}`} type="number" min="0" step="any" value={referencePrice} onChange={(event) => updateDraft(draft.id, { referencePrice: event.target.value, referenceMode: "manual" })} className="w-20 rounded-md border px-1 py-2 text-right" /></div><span className="text-xs text-slate-500">{referencePrice !== "" ? `Bs ${money(Number(referencePrice))} / ${unitById.get(draft.referenceUnitId)?.symbol ?? ""} · ` : ""}{draft.referenceMode === "auto" && auto !== null ? "Calculado automáticamente" : draft.referenceMode === "manual" ? "Ingresado manualmente" : !draft.referenceUnitId ? "Referencia opcional" : "Falta una cantidad física o equivalencia compatible"}</span>{auto !== null && draft.referenceMode === "manual" ? <button type="button" onClick={() => updateDraft(draft.id, { referenceMode: "auto" })} className="ml-1 text-xs text-emerald-800 underline">Usar cálculo</button> : null}</td>
                 <td className="border-r p-2"><input aria-label={`Observaciones fila ${index + 1}`} maxLength={2000} value={draft.notes} onChange={(event) => updateDraft(draft.id, { notes: event.target.value })} className="w-full rounded-md border px-2 py-2" /></td>
                 <td className="border-r p-2"><div className="space-y-2">
                   <label className="block text-sm">Cantidad física recibida<input aria-label={`Cantidad física fila ${index + 1}`} type="number" min="0.000001" step="any" value={draft.effectiveQuantity} placeholder={estimated !== null ? String(estimated) : "Medición pendiente"} onChange={event => updateDraft(draft.id, {effectiveQuantity:event.target.value})} className="mt-1 w-full rounded border px-2 py-2 text-base" /></label>
-                  <select aria-label={`Unidad física fila ${index + 1}`} value={draft.effectiveUnitId || product?.baseUnitId || ""} onChange={event => updateDraft(draft.id,{effectiveUnitId:event.target.value})} className="w-full rounded border p-2 text-base">{physicalUnits.map(unit => <option key={unit.id} value={unit.id}>{unit.symbol}</option>)}</select>
+                  <select aria-label={`Unidad física fila ${index + 1}`} value={draft.effectiveUnitId || product?.baseUnitId || ""} onChange={event => updateDraft(draft.id,{effectiveUnitId:event.target.value})} className="w-full rounded border p-2 text-base"><option value="">Seleccionar unidad física</option>{physicalUnits.map(unit => <option key={unit.id} value={unit.id}>{unit.symbol}</option>)}</select>
                   {estimated === null && historicalEstimate !== null && <p className="text-xs text-slate-600">Compra del {historicalEstimate.date}: aproximadamente {historicalEstimate.quantity} {unitById.get(product?.baseUnitId ?? "")?.symbol}. Solo orientación; registra lo recibido.</p>}
                   {estimated !== null && <p className="text-xs text-slate-600">{product?.baseDimensionCode === "peso" ? "Peso estimado por equivalencia" : "Cantidad estimada por equivalencia"}: {estimated} {unitById.get(product?.baseUnitId ?? "")?.symbol}. No es una medición.</p>}
-                  {measuredBase !== null && <p className="text-xs text-emerald-800">Medido manualmente: {draft.effectiveQuantity} {measuredUnit?.symbol}. Ingreso previsto: {measuredBase} {unitById.get(product?.baseUnitId ?? "")?.symbol}. Costo físico: Bs {money(total / measuredBase)} / {unitById.get(product?.baseUnitId ?? "")?.symbol}.</p>}
-                  {product?.baseDimensionCode !== "peso" && product?.baseUnitId ? <div className="space-y-2 rounded border border-amber-200 p-2">
-                    <p className="text-xs text-amber-800">El inventario se conserva en {unitById.get(product.baseUnitId)?.symbol}. Puedes documentar peso adicional; no genera saldo en KG ni convierte el costo por UNIDAD.</p>
-                    <label className="block text-sm">Peso adicional (opcional)<input aria-label={`Peso adicional fila ${index + 1}`} type="number" min="0.000001" step="any" value={draft.observedWeight} onChange={event => updateDraft(draft.id,{observedWeight:event.target.value})} className="mt-1 w-full rounded border p-2 text-base" /></label>
-                    <select aria-label={`Unidad de peso adicional fila ${index + 1}`} value={draft.observedWeightUnitId} onChange={event => updateDraft(draft.id,{observedWeightUnitId:event.target.value})} className="w-full rounded border p-2 text-base"><option value="">Seleccionar masa</option>{units.filter(unit => unit.isActive && unit.dimensionCode === "peso" && unit.factorToBase > 0).map(unit => <option key={unit.id} value={unit.id}>{unit.symbol}</option>)}</select>
-                  </div> : null}
+                  {measuredBase !== null && <p className="text-xs text-emerald-800">Medido manualmente: {draft.effectiveQuantity} {measuredUnit?.symbol}. Ingreso previsto: {measuredBase} {measuredTarget?.symbol}. Costo físico: Bs {money(total / measuredBase)} / {measuredTarget?.symbol}.</p>}
+
                 </div></td>
                 <td className="p-2"><button type="button" disabled={!valid || pending} onClick={() => saveDraft(draft)} className="rounded-md bg-emerald-800 px-2 py-1.5 text-xs text-white disabled:opacity-50">Guardar borrador</button><button type="button" onClick={() => setDrafts((current) => current.filter((item) => item.id !== draft.id))} className="ml-1 text-xs text-slate-600 underline">Quitar</button></td>
               </tr>;
@@ -335,9 +337,7 @@ function FragmentRow({ row, index, productColor, products, units, allowedUnits, 
 }) {
   const formId = `edit-purchase-${row.id}`;
   const baseUnit = units.find((unit) => unit.id === row.baseUnitId);
-  const compatibleUnits = units.filter((unit) => unit.isActive && unit.dimensionId === baseUnit?.dimensionId &&
-    Number.isFinite(unit.factorToBase) && unit.factorToBase > 0 &&
-    (baseUnit.dimensionCode !== "legacy_dump" || unit.id === baseUnit.id));
+  const compatibleUnits = units.filter(canLoadPhysical);
   const initialEdit: PurchaseEdit = {
     allowedUnitId: row.allowedUnitId ?? (row.sourceKind === "commercial_unmeasured" ? UNMEASURED_COMMERCIAL : ""),
     commercialLabel: row.commercialLabel ?? "",
@@ -348,9 +348,9 @@ function FragmentRow({ row, index, productColor, products, units, allowedUnits, 
     referenceOrigin: row.referencePriceOrigin ?? (row.referencePrice === null ? "calculated" : "manual"),
     notes: row.notes,
     effectiveQuantity: row.actualBaseQuantityRecorded && baseUnit
-      ? String(row.baseQuantity * baseUnit.factorToBase / baseUnit.factorToBase)
+      ? String(row.physicalInputQuantity ?? row.baseQuantity * baseUnit.factorToBase / baseUnit.factorToBase)
       : "",
-    effectiveUnitId: row.baseUnitId,
+    effectiveUnitId: row.physicalInputUnitId ?? row.baseUnitId,
   };
   const [edit, setEdit] = useState(initialEdit);
   const [rectificationOpen, setRectificationOpen] = useState(false);
@@ -364,7 +364,7 @@ function FragmentRow({ row, index, productColor, products, units, allowedUnits, 
     const nextUnit = compatibleUnits.find((unit) => unit.id === unitId);
     const quantityInBase = Number(edit.effectiveQuantity || 0) * (oldUnit?.factorToBase ?? 1);
     setEdit((current) => ({ ...current, effectiveUnitId: unitId,
-      effectiveQuantity: current.effectiveQuantity && nextUnit ? String(quantityInBase / nextUnit.factorToBase) : current.effectiveQuantity }));
+      effectiveQuantity: current.effectiveQuantity && nextUnit && oldUnit?.dimensionId===nextUnit.dimensionId ? String(quantityInBase / nextUnit.factorToBase) : current.effectiveQuantity }));
   }
 
   const sourceOption = allowedUnits.find((item) => item.id === edit.allowedUnitId && item.productId === row.productId);
@@ -374,7 +374,7 @@ function FragmentRow({ row, index, productColor, products, units, allowedUnits, 
   const fixedQuantityKnown = row.sourceKind !== "commercial_unmeasured" && estimatedBaseQuantity !== null && Math.abs(row.baseQuantity-estimatedBaseQuantity)<=0.000001;
   const normalizedEffective = normalizedPurchasePhysicalQuantity(edit.effectiveQuantity,units.find(unit => unit.id === edit.effectiveUnitId),baseUnit);
   const autoReference = edit.effectiveQuantity.trim() || edit.allowedUnitId === UNMEASURED_COMMERCIAL
-    ? measuredPurchaseReference(edit.unitCost, edit.quantity, edit.effectiveQuantity, units.find((unit) => unit.id === edit.effectiveUnitId), units.find((unit) => unit.id === edit.referenceUnitId), baseUnit)
+    ? measuredPurchaseReference(edit.unitCost, edit.quantity, edit.effectiveQuantity, units.find((unit) => unit.id === edit.effectiveUnitId), units.find((unit) => unit.id === edit.referenceUnitId), units.find(unit=>unit.id===edit.effectiveUnitId))
     : calculatedPurchaseReference(edit.unitCost,
     purchaseReferenceSource(row.productId, sourceOption, units, presentations), units.find((unit) => unit.id === edit.referenceUnitId));
   const automatic = edit.referenceOrigin === "calculated";
@@ -410,7 +410,7 @@ function FragmentRow({ row, index, productColor, products, units, allowedUnits, 
       {normalizedEffective !== null ? <p className="text-xs">Costo físico previsto: Bs {money(total / normalizedEffective)} / {row.baseUnitSymbol}</p> : null}
     </div> : row.actualBaseQuantityRecorded || fixedQuantityKnown || (!isDraft && row.baseQuantity > 0) ? <>{row.baseQuantity} {row.baseUnitSymbol}{!row.actualBaseQuantityRecorded ? <p className="text-xs text-slate-600">{fixedQuantityKnown ? "Calculado por equivalencia; sin pesaje real." : "Cantidad histórica guardada; sin pesaje registrado."}</p> : null}{row.documentedWeightValue != null ? <p className="text-xs">Peso documentado original: {row.documentedWeightValue} {row.documentedWeightUnitSymbol} ({row.documentedWeightKilograms} KG)</p> : null}</> : <span className="text-xs text-amber-800">Falta medir cantidad efectiva</span>}</td>
     <td className="p-2 print:hidden">
-      <form id={formId} onSubmit={onUpdate}>
+      <form id={formId} onSubmit={onUpdate}><input type="hidden" name="product_id" value={row.productId}/><input type="hidden" name="receipt_date" value={row.date}/><input type="hidden" name="physical_commercial_label" value={edit.allowedUnitId===UNMEASURED_COMMERCIAL?edit.commercialLabel:purchaseOptions.find(o=>o.id===edit.allowedUnitId)?.label ?? row.unitLabel}/><input type="hidden" name="physical_inventory" value={row.physicalInventoryUnitId??""}/>
         <input type="hidden" name="id" value={row.id} />
         <input type="hidden" name="expected_updated_at" value={savedAt} />
         <input type="hidden" name="reference_price_origin" value={displayedReference === "" ? "" : edit.referenceOrigin} />

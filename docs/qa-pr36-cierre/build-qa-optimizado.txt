@@ -1,0 +1,67 @@
+▲ Next.js 16.2.9 (webpack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 16.8s
+  Running TypeScript ...
+  Finished TypeScript in 58s ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/10) ...
+  Generating static pages using 3 workers (2/10)
+  Generating static pages using 3 workers (4/10)
+  Generating static pages using 3 workers (7/10)
+✓ Generating static pages using 3 workers (10/10) in 5.4s
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /acceso-restringido
+├ ƒ /api/ingresos/compras-almacen.xlsx
+├ ƒ /api/matriz-operativa/mercado.xlsx
+├ ƒ /api/operational-activation/templates/[type]
+├ ƒ /api/stock/kardex.xlsx
+├ ƒ /catalogo
+├ ƒ /catalogo/checkout
+├ ƒ /clientes
+├ ƒ /compras
+├ ƒ /compras/multiple
+├ ƒ /configuracion
+├ ƒ /configuracion/activacion-operativa
+├ ƒ /configuracion/costos
+├ ƒ /configuracion/datos-prueba
+├ ƒ /configuracion/parametrizacion
+├ ƒ /configuracion/productos
+├ ƒ /finanzas
+├ ƒ /historial
+├ ƒ /ingresos
+├ ƒ /ingresos/compras-almacen
+├ ƒ /inventario
+├ ƒ /login
+├ ƒ /matriz-operativa
+├ ƒ /matriz-operativa/mercado
+├ ƒ /mi-cuenta
+├ ƒ /mi-cuenta/auth/callback
+├ ƒ /mi-cuenta/auth/confirm
+├ ƒ /mi-cuenta/recuperar
+├ ƒ /mi-cuenta/restablecer
+├ ƒ /parametrizacion
+├ ○ /pedido/confirmar
+├ ƒ /pedidos
+├ ƒ /productos
+├ ƒ /proveedores
+├ ƒ /recibos
+├ ƒ /recibos/[id]
+├ ƒ /recibos/[id]/excel
+├ ƒ /recibos/[id]/nota-entrega
+├ ƒ /recibos/operativo
+├ ƒ /registro
+├ ƒ /reportes
+├ ƒ /stock
+└ ƒ /ventas
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand

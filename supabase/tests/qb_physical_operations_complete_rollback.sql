@@ -1,0 +1,164 @@
+begin;
+create temporary table qa_physical_context(actor uuid,customer uuid,location uuid,kg uuid,unit uuid);
+do $$declare actor uuid; customer uuid:=gen_random_uuid(); location uuid:=gen_random_uuid();begin
+ select id into strict actor from profiles where role in ('admin','administrador') and is_active limit 1;
+ perform set_config('request.jwt.claim.sub',actor::text,true);
+ insert into auth.users(id,email) values(customer,'complete-'||customer||'@qa.invalid');
+ insert into customer_accounts(id,email,full_name,business_name,responsible_name) values(customer,'complete-'||customer||'@qa.invalid','QA integral','QA integral','QA');
+ insert into qb_customer_locations(id,customer_account_id,address) values(location,customer,'Dirección QA integral');
+ insert into qa_physical_context values(actor,customer,location,(select id from qb_units where code='kg'),(select id from qb_units where code='unidad'));
+end $$;
+create function pg_temp.qa_purchase(p uuid,q numeric,c numeric,u uuid) returns uuid language plpgsql as $$declare r uuid;begin
+ r:=save_qb_physical_warehouse_purchase(null,null,jsonb_build_object('product_id',p,'date',current_date,'quantity',1,'unit_cost',q*c,'label','SACO'),q,u);
+ perform confirm_qb_warehouse_purchase_draft(r);
+ -- Fixture timestamp establishes distinct receiving times inside this one rollback transaction.
+ update inventory_lots set received_at=clock_timestamp() where source_receipt_movement_id in(select id from qb_merchandise_receipt_movements where receipt_id=r);
+ return r;
+end $$;
+create function pg_temp.qa_order(p uuid,a uuid,q numeric) returns uuid language plpgsql as $$declare ctx record;o uuid;begin
+ select * into ctx from qa_physical_context;
+ select created_order_id into strict o from create_qb_internal_catalog_order('registered',ctx.customer,ctx.location,null,null,null,null,null,null,null,'QA integral',jsonb_build_array(jsonb_build_object('product_id',p,'allowed_unit_id',a,'quantity',q)),gen_random_uuid()::text);
+ return o;
+end $$;
+create function pg_temp.qa_deliver(o uuid,prepared numeric,weight numeric,delivered numeric,delivery_weight numeric) returns uuid language plpgsql as $$declare i uuid;s timestamptz;pv int;dv int;kg uuid;begin
+ select id into strict i from qb_order_items where order_id=o;select c.kg into kg from qa_physical_context c;
+ select coalesce((select row_version from qb_order_preparation_items where order_item_id=i),0) into pv;
+ if not exists(select 1 from qb_order_preparations where order_id=o and status<>'en_preparacion') then
+ perform save_qb_matrix_preparation_with_check_reset(i,pv,prepared,true,weight,case when weight is null then null else kg end,case when weight is null then null else 1 end,false,'original','QA integral',0,0,0,true,false,false,gen_random_uuid()::text);
+ select updated_at into s from qb_orders where id=o;perform finalize_qb_matrix_preparation(o,s,gen_random_uuid()::text);
+ end if;
+ select coalesce((select row_version from qb_order_delivery_items where order_item_id=i),0) into dv;
+ perform save_qb_matrix_delivery_origin_with_weight_snapshot(i,dv,0,delivered,true,delivery_weight,case when delivery_weight is null then null else kg end,case when delivery_weight is null then null else 1 end,false,'original','QA integral',coalesce(delivery_weight,delivered*(select conversion_factor_to_base from qb_order_items where id=i)),0,0,0,true,gen_random_uuid()::text);
+ select updated_at into s from qb_orders where id=o;perform confirm_qb_matrix_delivery(o,s,gen_random_uuid()::text);
+ return (select id from qb_order_delivery_movements where order_id=o order by confirmation_version desc limit 1);
+end $$;
+do $$declare ctx record;p uuid:=gen_random_uuid(); a uuid; kg_option uuid; unit_option uuid; o uuid;i uuid;s timestamptz;ver int;mid uuid;rid uuid; first_purchase uuid; second_purchase uuid;k uuid:=gen_random_uuid();j jsonb; old_consume_count int;original_stock numeric;before_lot numeric;uorder uuid; pending_order uuid;adjust_id uuid; low_user uuid:=gen_random_uuid(); mass_product uuid:=gen_random_uuid(); arroba uuid; mass_receipt uuid; rect_product uuid:=gen_random_uuid(); rect_line uuid; rect_source_movement uuid; rect_original_snapshot uuid; inverse_product uuid:=gen_random_uuid(); cuartilla_product uuid:=gen_random_uuid(); cuartilla uuid;
+begin
+ select * into ctx from qa_physical_context;
+ insert into products(id,name,stock_current,stock_minimum,purchase_price,sale_price,is_active,is_sellable,controls_actual_weight) values(p,'QA INTEGRAL DOS UNIDADES',5,0,0,100,true,true,false);
+ insert into qb_product_unit_settings(product_id,base_unit_id,inventory_unit_id,base_inventory_unit_id,base_price_unit_id,base_sale_price,is_qb_active,is_visible_in_qb_catalog) values(p,ctx.unit,ctx.unit,ctx.unit,ctx.unit,100,true,true);
+ first_purchase:=pg_temp.qa_purchase(p,2,10,ctx.kg);second_purchase:=pg_temp.qa_purchase(p,3,14,ctx.kg);
+ select a0.id into strict a from qb_product_allowed_units a0 join qb_units u on u.id=a0.unit_id where a0.product_id=p and a0.physical_inventory_unit_id=ctx.kg and u.symbol='SACO' and a0.usage_context='pedido';
+ select id into strict kg_option from qb_product_allowed_units where product_id=p and physical_inventory_unit_id=ctx.kg and unit_id=ctx.kg and usage_context='pedido';
+ select id into unit_option from qb_product_allowed_units where product_id=p and physical_inventory_unit_id is null and unit_id=ctx.unit and usage_context='pedido';
+ if unit_option is null then insert into qb_product_allowed_units(product_id,unit_id,usage_context,is_active) values(p,ctx.unit,'pedido',true) returning id into unit_option;end if;
+ o:=pg_temp.qa_order(p,a,1);select updated_at into s from qb_orders where id=o;
+ perform save_qb_internal_order_commercial('edit',jsonb_build_object('p_order_id',o,'p_expected_updated_at',s,'p_operational_date',current_date,'p_items',jsonb_build_array(jsonb_build_object('product_id',p,'allowed_unit_id',a,'quantity',2))));
+ select id,row_version into i,ver from qb_order_items where order_id=o;
+ if not exists(select 1 from qb_order_items where id=i and physical_inventory_unit_id=ctx.kg and requested_quantity=2) then raise exception 'Edit before preparation lost physical basis';end if;
+ perform save_qb_matrix_preparation_with_check_reset(i,0,2,true,4,ctx.kg,1,false,'original','QA before edit',0,0,0,true,false,false,gen_random_uuid()::text);
+ select updated_at into s from qb_orders where id=o;
+ perform save_qb_internal_order_commercial('edit_prepared',jsonb_build_object('p_order_id',o,'p_expected_updated_at',s,'p_operational_date',current_date,'p_reason','QA edición después de preparar','p_idempotency_key',gen_random_uuid()::text,'p_items',jsonb_build_array(jsonb_build_object('order_item_id',i,'expected_version',ver,'product_id',p,'allowed_unit_id',a,'quantity',1))));
+ if not exists(select 1 from qb_order_preparation_items where order_item_id=i and actual_quantity=0 and actual_weight_kg is null and not preparation_check) then raise exception 'Edited preparation retained stale weight/check';end if;
+ if private.qb_physical_stock(p,ctx.kg)<>5 or (select stock_current from products where id=p)<>5 then raise exception 'Editing touched stock';end if;
+ mid:=pg_temp.qa_deliver(o,1,5,0.6,3);
+ if private.qb_physical_stock(p,ctx.kg)<>2 or (select sum(total_cost) from inventory_lot_consumptions where delivery_movement_id=mid)<>34 then raise exception 'Partial FIFO: expected 2x10 + 1x14 = 34 and 2 KG left';end if;
+ rid:=create_qb_receipt_line_draft(ctx.customer,array[o]);select updated_at into s from qb_orders where id=o;
+ perform reopen_qb_matrix_delivery(o,s,'QA anulación entrega parcial',k::text);perform reopen_qb_matrix_delivery(o,s,'QA anulación entrega parcial',k::text);
+ if private.qb_physical_stock(p,ctx.kg)<>5 or (select stock_current from products where id=p)<>5 then raise exception 'Reversal duplicated or mixed units';end if;
+ mid:=pg_temp.qa_deliver(o,1,5,1,5);
+ if private.qb_physical_stock(p,ctx.kg)<>0 or (select sum(total_cost) from inventory_lot_consumptions where delivery_movement_id=mid)<>62 then raise exception 'Independent multi-lot FIFO: expected 62';end if;
+ rid:=create_qb_receipt_line_draft(ctx.customer,array[o]);
+ if not exists(select 1 from qb_receipt_lines where receipt_id=rid and cost_total_precise=62 and delivered_base_quantity=5 and cost_base_unit_snapshot=12.4) then raise exception 'Receipt does not reconcile with physical FIFO';end if;
+ if not exists(select 1 from get_qb_receipt_lines_fifo_context(array[rid]) where fifo_known_total_cost=62 and fifo_known_quantity=5 and fifo_lots_summary like '%KG%' and fifo_lots_summary not like '%UNIDAD%') then raise exception 'FIFO context displays the original unit instead of the consumed unit';end if;
+ perform set_qb_receipt_line_pricing(rid,jsonb_build_array(jsonb_build_object('line_id',(select id from qb_receipt_lines where receipt_id=rid),'cost_base_unit',12.4,'distance_factor_percent',25,'exigency_factor_percent',0,'weather_factor_percent',0,'extraordinary_factor_percent',0)));
+ perform emit_qb_receipt(rid);
+ select updated_at into s from qb_orders where id=o;
+ begin perform reopen_qb_matrix_delivery(o,s,'QA debe bloquear recibo emitido',gen_random_uuid()::text);raise exception 'Issued receipt did not block reversal';exception when others then if sqlerrm not like '%recibo emitido%' then raise;end if;end;
+ perform void_qb_receipt(rid,'QA anulación auditada de recibo');
+ if private.qb_physical_stock(p,ctx.kg)<>0 or not exists(select 1 from qb_receipt_lines where receipt_id=rid and cost_total_precise=62 and sale_total_precise=77.5) then raise exception 'Voiding receipt changed FIFO or historical amounts';end if;
+ begin
+  select updated_at into s from qb_merchandise_receipt_lines where receipt_id=first_purchase;
+  perform rectify_qb_confirmed_warehouse_purchase((select id from qb_merchandise_receipt_lines where receipt_id=first_purchase),s,p,1,20,null,'SACO',null,null,null,'QA',2,ctx.kg,'QA consumed purchase must block',gen_random_uuid());raise exception 'Expected consumed-lot dependency';
+ exception when others then if sqlerrm not like '%FIFO_DEPENDENCY%' then raise;end if;end;
+ adjust_id:=register_qb_physical_inventory_adjustment(p,ctx.kg,'entrada',4,0,16,'QA ingreso ajustado','QA',gen_random_uuid());
+ if private.qb_physical_stock(p,ctx.kg)<>4 then raise exception 'Adjustment missing lot';end if;
+ perform register_qb_physical_inventory_adjustment(p,ctx.kg,'salida',1,4,null,'QA salida ajustada','QA',gen_random_uuid());
+ k:=gen_random_uuid();perform register_qb_physical_inventory_adjustment(p,ctx.kg,'ajuste',2,3,null,'QA conteo físico','QA',k);perform register_qb_physical_inventory_adjustment(p,ctx.kg,'ajuste',2,3,null,'QA conteo físico','QA',k);
+ if private.qb_physical_stock(p,ctx.kg)<>2 or (select stock_current from products where id=p)<>5 then raise exception 'Adjustment crossed bases or replayed twice';end if;
+ pending_order:=pg_temp.qa_order(p,kg_option,3);mid:=pg_temp.qa_deliver(pending_order,3,null,3,null);
+ if not exists(select 1 from qb_same_day_reconciliation_requests where delivery_movement_id=mid and pending_quantity=1 and reconciled_quantity=0) then raise exception 'Pending typed delivery missing';end if;
+ uorder:=pg_temp.qa_order(p,unit_option,7);perform pg_temp.qa_deliver(uorder,7,null,7,null);
+ perform pg_temp.qa_purchase(p,2,18,ctx.kg);
+ if private.qb_physical_stock(p,ctx.kg)<>1 or (select stock_current from products where id=p)<>0 then raise exception 'KG reconciliation affected original UNIT stock';end if;
+ if not exists(select 1 from qb_same_day_reconciliation_requests where order_id=pending_order and reconciled_quantity=1 and status='reconciled') or not exists(select 1 from qb_same_day_reconciliation_requests where order_id=uorder and pending_quantity=2 and reconciled_quantity=0) then raise exception 'Reconciliation crossed physical bases';end if;
+ perform pg_temp.qa_purchase(p,2,9,ctx.unit);
+ if private.qb_physical_stock(p,ctx.kg)<>1 or (select stock_current from products where id=p)<>0 or not exists(select 1 from qb_same_day_reconciliation_requests where order_id=uorder and reconciled_quantity=2) then raise exception 'Original UNIT reconciliation consumed KG';end if;
+ select updated_at into s from qb_orders where id=pending_order;perform reopen_qb_matrix_delivery(pending_order,s,'QA revertir conciliación KG',gen_random_uuid()::text);
+ if private.qb_physical_stock(p,ctx.kg)<>4 or (select stock_current from products where id=p)<>0 then raise exception 'Reconciled reversal failed';end if;
+ o:=pg_temp.qa_order(p,a,1);select updated_at into s from qb_orders where id=o;perform cancel_qb_order_before_delivery_versioned(o,s,'QA cancelar antes de preparar');
+ if private.qb_physical_stock(p,ctx.kg)<>4 then raise exception 'Cancellation moved stock';end if;
+ o:=pg_temp.qa_order(p,a,1);select id into i from qb_order_items where order_id=o;
+ perform save_qb_matrix_preparation_with_check_reset(i,0,1,true,1,ctx.kg,1,false,'original','QA cancelar preparado',0,0,0,true,false,false,gen_random_uuid()::text);
+ select updated_at into s from qb_orders where id=o;select row_version into ver from qb_order_items where id=i;
+ perform save_qb_internal_order_commercial('edit_prepared',jsonb_build_object('p_order_id',o,'p_expected_updated_at',s,'p_operational_date',current_date,'p_reason','QA cambio explícito de unidad solicitada','p_idempotency_key',gen_random_uuid()::text,'p_items',jsonb_build_array(jsonb_build_object('order_item_id',i,'expected_version',ver,'product_id',p,'allowed_unit_id',unit_option,'quantity',1))));
+ if not exists(select 1 from qb_order_items where id=i and physical_inventory_unit_id is null and base_unit_id=ctx.unit) then raise exception 'Audited unit edit did not clear the previous physical basis';end if;
+ select updated_at into s from qb_orders where id=o;perform cancel_qb_order_before_delivery_versioned(o,s,'QA cancelar después de iniciar preparación');
+ if private.qb_physical_stock(p,ctx.kg)<>4 then raise exception 'Cancellation after preparation moved stock';end if;
+
+ j:=get_qb_inventory_kardex(null,null,p,'all',null,'desc',1000,0);
+ if not exists(select 1 from jsonb_array_elements(j->'summary'->'products') r where r->>'unit_symbol'='KG') or not exists(select 1 from jsonb_array_elements(j->'summary'->'products') r where r->>'unit_symbol'='UNIDAD') then raise exception 'Kardex merged unit summaries';end if;
+ -- Unknown manual cost remains unknown through physical FIFO and the receipt.
+ perform register_qb_physical_inventory_adjustment(p,ctx.kg,'salida',4,4,null,'QA cierre para costo desconocido','QA',gen_random_uuid());
+ perform register_qb_physical_inventory_adjustment(p,ctx.kg,'entrada',1,0,null,'QA ingreso sin costo conocido','QA',gen_random_uuid());
+ o:=pg_temp.qa_order(p,kg_option,1);mid:=pg_temp.qa_deliver(o,1,null,1,null);rid:=create_qb_receipt_line_draft(ctx.customer,array[o]);
+ if not exists(select 1 from inventory_lot_consumptions where delivery_movement_id=mid and cost_status='historical_unknown' and total_cost is null and physical_inventory_unit_id=ctx.kg) or not exists(select 1 from qb_receipt_lines where receipt_id=rid and cost_total_precise is null) then raise exception 'Unknown adjustment cost was invented';end if;
+ perform register_qb_physical_inventory_adjustment(p,ctx.kg,'entrada',1,0,0,'QA costo cero explícito','QA',gen_random_uuid());
+ o:=pg_temp.qa_order(p,kg_option,1);mid:=pg_temp.qa_deliver(o,1,null,1,null);rid:=create_qb_receipt_line_draft(ctx.customer,array[o]);
+ if not exists(select 1 from inventory_lot_consumptions where delivery_movement_id=mid and cost_status='known' and total_cost=0) or not exists(select 1 from qb_receipt_lines where receipt_id=rid and cost_total_precise=0) then raise exception 'Explicit zero physical cost was treated as unknown';end if;
+ -- Approved mass units remain universal units; no new weighing or label collision.
+ select id into strict arroba from qb_units where code='arroba';
+ insert into products(id,name,stock_current,stock_minimum,is_active,is_sellable) values(mass_product,'QA ARROBA SIN NUEVO PESAJE',7,0,true,true);
+ insert into qb_product_unit_settings(product_id,base_unit_id,inventory_unit_id,base_inventory_unit_id,base_price_unit_id,base_sale_price,is_qb_active,is_visible_in_qb_catalog) values(mass_product,ctx.unit,ctx.unit,ctx.unit,ctx.unit,100,true,true);
+ mass_receipt:=save_qb_physical_warehouse_purchase(null,null,jsonb_build_object('product_id',mass_product,'date',current_date,'quantity',1,'unit_cost',90,'label','ARROBA','reference_unit_id',arroba,'reference_price',90,'reference_price_origin','calculated'),11.25,ctx.kg);
+ perform confirm_qb_warehouse_purchase_draft(mass_receipt);
+ select id into strict a from qb_product_allowed_units where product_id=mass_product and unit_id=arroba and physical_inventory_unit_id=ctx.kg and usage_context='pedido';
+ o:=pg_temp.qa_order(mass_product,a,1);mid:=pg_temp.qa_deliver(o,1,null,1,null);rid:=create_qb_receipt_line_draft(ctx.customer,array[o]);
+ perform set_qb_receipt_line_pricing(rid,jsonb_build_array(jsonb_build_object('line_id',(select id from qb_receipt_lines where receipt_id=rid),'cost_base_unit',8,'distance_factor_percent',25,'exigency_factor_percent',0,'weather_factor_percent',0,'extraordinary_factor_percent',0)));
+ if not exists(select 1 from qb_receipt_lines where receipt_id=rid and actual_weight_kg is null and commercial_quantity_snapshot=1 and commercial_unit_label_snapshot='ARROBA' and cost_total_precise=90 and sale_total_precise=112.5 and delivered_base_quantity=11.25) or (select stock_current from products where id=mass_product)<>7 then raise exception 'ARROBA references require a new weighing or changed original UNIT balance';end if;
+ update qb_product_allowed_units set is_active=false where id=a;
+ before_lot:=(select count(*) from qb_merchandise_receipt_lines where product_id=mass_product);
+ begin
+  perform save_qb_physical_warehouse_purchase(null,null,jsonb_build_object('product_id',mass_product,'date',current_date,'quantity',1,'unit_cost',90,'label','ARROBA'),11.25,ctx.kg);
+  raise exception 'Disabled commercial unit accepted';
+ exception when others then if sqlerrm not like '%deshabilitada%' then raise;end if;end;
+ if (select count(*) from qb_merchandise_receipt_lines where product_id=mass_product)<>before_lot or (select is_active from qb_product_allowed_units where id=a) then raise exception 'Rejected save created rows or reactivated disabled unit';end if;
+ perform pg_temp.qa_purchase(mass_product,1,8,ctx.kg);
+ select id into strict a from qb_product_allowed_units where product_id=mass_product and unit_id=ctx.kg and physical_inventory_unit_id=ctx.kg and usage_context='pedido';
+ o:=pg_temp.qa_order(mass_product,a,1);perform pg_temp.qa_deliver(o,1,null,1,null);rid:=create_qb_receipt_line_draft(ctx.customer,array[o]);
+ perform set_qb_receipt_line_pricing(rid,jsonb_build_array(jsonb_build_object('line_id',(select id from qb_receipt_lines where receipt_id=rid),'cost_base_unit',8,'distance_factor_percent',25,'exigency_factor_percent',0,'weather_factor_percent',0,'extraordinary_factor_percent',0)));
+ if not exists(select 1 from qb_receipt_lines where receipt_id=rid and actual_weight_kg is null and commercial_quantity_snapshot=1 and commercial_unit_label_snapshot='KG' and cost_total_precise=8 and sale_total_precise=10 and delivered_base_quantity=1) or (select stock_current from products where id=mass_product)<>7 then raise exception 'KG references require a new weighing or changed original UNIT balance';end if;
+ -- A real quantity/cost correction replaces only the unconsumed typed lot.
+ insert into products(id,name,stock_current,stock_minimum,is_active,is_sellable) values(rect_product,'QA RECTIFICACIÓN FÍSICA',3,0,true,true);
+ insert into qb_product_unit_settings(product_id,base_unit_id,inventory_unit_id,base_inventory_unit_id,is_qb_active) values(rect_product,ctx.unit,ctx.unit,ctx.unit,true);
+ mass_receipt:=pg_temp.qa_purchase(rect_product,2,10,ctx.kg);
+ select id,updated_at,conversion_snapshot_id into rect_line,s,rect_original_snapshot from qb_merchandise_receipt_lines where receipt_id=mass_receipt;
+ select inventory_movement_id into rect_source_movement from qb_merchandise_receipt_movements where receipt_id=mass_receipt;
+ k:=gen_random_uuid();perform rectify_qb_confirmed_warehouse_purchase(rect_line,s,rect_product,2,15,null,'SACO',arroba,150,'manual','QA corrección cantidad y costo',2.5,ctx.kg,'QA corrección física y costo auditados',k);
+ perform rectify_qb_confirmed_warehouse_purchase(rect_line,s,rect_product,2,15,null,'SACO',arroba,150,'manual','QA corrección cantidad y costo',2.5,ctx.kg,'QA corrección física y costo auditados',k);
+ perform confirm_qb_warehouse_purchase_draft(mass_receipt);
+ if private.qb_physical_stock(rect_product,ctx.kg)<>2.5 or (select stock_current from products where id=rect_product)<>3 or not exists(select 1 from inventory_movements where id=rect_source_movement and quantity=2) or not exists(select 1 from qb_conversion_snapshots where id=rect_original_snapshot and base_quantity=2) or not exists(select 1 from qb_merchandise_receipt_lines where id=rect_line and total_cost=30 and base_quantity=2.5 and reference_price=150 and reference_price_origin='manual') or not exists(select 1 from inventory_lots where product_id=rect_product and remaining_quantity=2.5 and unit_cost=12) then raise exception 'Physical correction changed original history/balance/manual reference or wrong replacement cost';end if;
+ -- The inverse case also preserves the preconfigured product weight control.
+ insert into products(id,name,stock_current,stock_minimum,is_active,is_sellable,controls_actual_weight) values(inverse_product,'QA KG ORIGINAL CON NUEVAS UNIDADES',5,0,true,true,true);
+ insert into qb_product_unit_settings(product_id,base_unit_id,inventory_unit_id,base_inventory_unit_id,base_price_unit_id,base_sale_price,is_qb_active,is_visible_in_qb_catalog) values(inverse_product,ctx.kg,ctx.kg,ctx.kg,ctx.kg,100,true,true);
+ mass_receipt:=save_qb_physical_warehouse_purchase(null,null,jsonb_build_object('product_id',inverse_product,'date',current_date,'quantity',1,'unit_cost',30,'label','CAJA'),6,ctx.unit);perform confirm_qb_warehouse_purchase_draft(mass_receipt);
+ select id into strict a from qb_product_allowed_units where product_id=inverse_product and unit_id=ctx.unit and physical_inventory_unit_id=ctx.unit and usage_context='pedido';
+ o:=pg_temp.qa_order(inverse_product,a,2);mid:=pg_temp.qa_deliver(o,2,null,2,null);rid:=create_qb_receipt_line_draft(ctx.customer,array[o]);
+ if private.qb_physical_stock(inverse_product,ctx.unit)<>4 or (select stock_current from products where id=inverse_product)<>5 or not (select controls_actual_weight from products where id=inverse_product) or not exists(select 1 from qb_receipt_lines where receipt_id=rid and base_unit_id=ctx.unit and delivered_base_quantity=2 and cost_total_precise=10) then raise exception 'New UNIT lot mixed original KG or changed configured weight control';end if;
+ -- Priced CUARTILLA: stock quantization is separate from the unchanged sales catalog.
+ select id into strict cuartilla from qb_units where code='cuartilla';
+ insert into products(id,name,stock_current,stock_minimum,is_active,is_sellable,controls_actual_weight) values(cuartilla_product,'QA CUARTILLA FIFO VALORIZADO',0,0,true,true,true);
+ insert into qb_product_unit_settings(product_id,base_unit_id,inventory_unit_id,base_inventory_unit_id,base_price_unit_id,base_sale_price,is_qb_active,is_visible_in_qb_catalog) values(cuartilla_product,ctx.kg,ctx.kg,ctx.kg,arroba,112.5,true,true);
+ perform pg_temp.qa_purchase(cuartilla_product,3,10,ctx.kg);
+ insert into qb_product_allowed_units(product_id,unit_id,usage_context,is_active) values(cuartilla_product,cuartilla,'pedido',true) returning id into a;
+ o:=pg_temp.qa_order(cuartilla_product,a,1);mid:=pg_temp.qa_deliver(o,1,null,1,2.721552);rid:=create_qb_receipt_line_draft(ctx.customer,array[o]);
+ if (select stock_current from products where id=cuartilla_product)<>0.278 or not exists(select 1 from inventory_lot_consumptions where delivery_movement_id=mid and quantity_consumed=2.722 and total_cost=27.22) or not exists(select 1 from qb_receipt_lines where receipt_id=rid and cost_total_precise=27.22 and sale_total_precise=27.22) or (select base_sale_price from qb_product_unit_settings where product_id=cuartilla_product)<>112.5 or (select conversion_factor_to_base from qb_units where id=cuartilla)<>2.7 then raise exception 'Priced CUARTILLA must use real FIFO cost/precision without changing factor or catalog tariff';end if;
+ insert into auth.users(id,email) values(low_user,'roles-'||low_user||'@qa.invalid');insert into profiles(id,full_name,role,is_active) values(low_user,'QA Supervisor','supervisor',true);
+ perform set_config('request.jwt.claim.sub',low_user::text,true);
+ perform get_qb_physical_inventory_balances(array[p]);
+ begin perform register_qb_physical_inventory_adjustment(p,ctx.kg,'entrada',1,0,10,'QA supervisor prohibido','QA',gen_random_uuid());raise exception 'Supervisor adjusted physical stock';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',ctx.actor::text,true);
+ if has_function_privilege('anon','public.register_qb_physical_inventory_adjustment(uuid,uuid,text,numeric,numeric,numeric,text,text,uuid)','execute') or has_function_privilege('authenticated','private.reconcile_qb_physical_lot_after_insert()','execute') then raise exception 'Unexpected public helper access';end if;
+ raise notice 'PASS edits before/after prep, partial 3 KG FIFO Bs 34, replayed reversal, 5 KG FIFO Bs 62, adjustments, pending/reconciliation/reversal per unit, cancellation, receipt and Kardex';
+end $$;
+rollback;

@@ -1,0 +1,62 @@
+qb_fifo_oldest_lot_rollback.sql exit=3
+ERROR:  duplicate key value violates unique constraint "users_email_partial_key"
+DETAIL:  Key (email)=(warehouse-admin@example.invalid) already exists.
+
+qb_measured_fifo_receipt_rollback.sql exit=0
+NOTICE:  PASS complete RPC flow: 2 KG x Bs 10 + 3 KG x Bs 14 = Bs 62; FIFO Bs 12.40/KG, reference Bs 139.50/ARROBA, sale Bs 68.20, profit Bs 6.20
+
+qb_unmeasured_commercial_purchase_rollback.sql exit=0
+              set_config
+--------------------------------------
+ 00000000-0000-4000-8000-00000000a401
+(1 row)
+
+  set_config
+---------------
+ authenticated
+(1 row)
+
+ set_warehouse_purchase_actual_quantity
+----------------------------------------
+ 00000000-0000-4000-8000-00000000e402
+(1 row)
+
+    confirm_qb_merchandise_receipt
+--------------------------------------
+ 00000000-0000-4000-8000-00000000e401
+(1 row)
+
+                                ?column?
+------------------------------------------------------------------------
+ PASS: 5 CARGAS × Bs 600 stays Bs 3000; only measured 75 KG enter stock
+(1 row)
+
+
+qb_warehouse_purchase_rectification_rollback.sql exit=0
+              set_config
+--------------------------------------
+ 00000000-0000-4000-8000-00000000a701
+(1 row)
+
+ set_warehouse_purchase_actual_quantity
+----------------------------------------
+ 00000000-0000-4000-8000-00000000f701
+(1 row)
+
+ confirm_qb_warehouse_purchase_draft
+--------------------------------------
+ 00000000-0000-4000-8000-00000000e701
+(1 row)
+
+              set_config
+--------------------------------------
+ 00000000-0000-4000-8000-00000000a702
+(1 row)
+
+
+qb_commercial_memory_rollback.sql exit=0
+NOTICE:  PASS five simple-use scenarios: fixed CAJA without weighing, variable SACO measured once, count plus documentary mass, ARROBA/KG, different sack weights; idempotence, FIFO, prices and permissions
+
+qb_commercial_quantity_sale_rollback.sql exit=3
+ERROR:  Inventory basis mixed with tariff or commercial quantity: Cuartilla QA
+CONTEXT:  PL/pgSQL function inline_code_block line 73 at RAISE

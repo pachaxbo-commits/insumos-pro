@@ -207,7 +207,7 @@ export function QbTransitionHome({
                     </Badge>
                   </div>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    {formatNumber(receipt.baseQuantity)} {receipt.baseUnit}
+                    {receipt.baseQuantity===null?"—":formatNumber(receipt.baseQuantity)} {receipt.baseUnit}
                   </p>
                 </div>
               ))}

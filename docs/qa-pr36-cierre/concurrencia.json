@@ -1,0 +1,15 @@
+{
+  "sameKey": {
+    "requests": 2,
+    "committedAdjustments": 1,
+    "balanceKg": 2
+  },
+  "differentKeysSameSnapshot": {
+    "requests": 2,
+    "committedAdjustments": 1,
+    "conflicts": 1,
+    "balanceKg": 3
+  },
+  "originalUnitBalance": 5,
+  "productionWrites": false
+}

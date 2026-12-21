@@ -1,0 +1,80 @@
+qb_backup_verify_20261217_v2 qb_commercial_quantity_sale_rollback.sql exit=3
+ERROR:  Inventory basis mixed with tariff or commercial quantity: Cuartilla QA
+CONTEXT:  PL/pgSQL function inline_code_block line 73 at RAISE
+
+qb_backup_verify_20261217_v2 qb_fifo_oldest_lot_rollback.sql exit=0
+              set_config
+--------------------------------------
+ 00000000-0000-4000-8000-00000000a002
+(1 row)
+
+              set_config
+--------------------------------------
+ 00000000-0000-4000-8000-00000000a001
+(1 row)
+
+ set_warehouse_purchase_actual_quantity
+----------------------------------------
+ 00000000-0000-4000-8000-00000000f001
+(1 row)
+
+ set_warehouse_purchase_actual_quantity
+----------------------------------------
+ 00000000-0000-4000-8000-00000000f002
+(1 row)
+
+    confirm_qb_merchandise_receipt
+--------------------------------------
+ 00000000-0000-4000-8000-00000000e001
+(1 row)
+
+                                                                                                        save_qb_matrix_delivery_origin_with_unit
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"id": "c71c81fc-71a2-4dad-ad2a-e7bf0586ee26", "row_version": 1, "display_unit_id": "original", "actual_weight_kg": null, "order_updated_at": "2026-12-17T15:51:33.098671+00:00", "delivered_base_quantity": 9.000000, "source_origin_confirmed": true}
+(1 row)
+
+      confirm_qb_matrix_delivery
+--------------------------------------
+ 00000000-0000-4000-8000-00000000e101
+(1 row)
+
+
+qb_operativas153_integrity_v2 qb_commercial_quantity_sale_rollback.sql exit=3
+ERROR:  Inventory basis mixed with tariff or commercial quantity: Cuartilla QA
+CONTEXT:  PL/pgSQL function inline_code_block line 73 at RAISE
+
+qb_operativas153_integrity_v2 qb_fifo_oldest_lot_rollback.sql exit=0
+              set_config
+--------------------------------------
+ 00000000-0000-4000-8000-00000000a002
+(1 row)
+
+              set_config
+--------------------------------------
+ 00000000-0000-4000-8000-00000000a001
+(1 row)
+
+ set_warehouse_purchase_actual_quantity
+----------------------------------------
+ 00000000-0000-4000-8000-00000000f001
+(1 row)
+
+ set_warehouse_purchase_actual_quantity
+----------------------------------------
+ 00000000-0000-4000-8000-00000000f002
+(1 row)
+
+    confirm_qb_merchandise_receipt
+--------------------------------------
+ 00000000-0000-4000-8000-00000000e001
+(1 row)
+
+                                                                                                        save_qb_matrix_delivery_origin_with_unit
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"id": "fa542ad5-768a-4d89-a291-e4a5e382bcce", "row_version": 1, "display_unit_id": "original", "actual_weight_kg": null, "order_updated_at": "2026-12-17T15:51:33.798099+00:00", "delivered_base_quantity": 9.000000, "source_origin_confirmed": true}
+(1 row)
+
+      confirm_qb_matrix_delivery
+--------------------------------------
+ 00000000-0000-4000-8000-00000000e101
+(1 row)

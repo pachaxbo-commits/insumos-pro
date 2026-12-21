@@ -1,0 +1,34 @@
+{
+  "project": "tekfwbhvqtojpfqusosg",
+  "verifiedAt": "2026-12-19T22:42:43.625Z",
+  "backupPath": "C:/Users/Raumzeit/.codex/backups/qb-pr36-20261219",
+  "isolatedDatabase": "qb_pr36_backup_verify_20261219",
+  "tables": 75,
+  "products": 378,
+  "clients": 43,
+  "migrationBaseline": 152,
+  "authenticationCredentialsExported": false,
+  "storageObjectsIncluded": false,
+  "files": [
+    {
+      "name": "schema.sql",
+      "bytes": 1118784,
+      "sha256": "52fe75d8646a1d68c24fc234b0c7ce4c1c952e2016d02990e78bae5f5dbefdad"
+    },
+    {
+      "name": "data.sql",
+      "bytes": 1884745,
+      "sha256": "09378570e01b39e26c958a4dd287b4c2b4b15ac4df9d3e7f25b5e6429a6ae7db"
+    },
+    {
+      "name": "auth-user-ids.sql",
+      "bytes": 2073,
+      "sha256": "4b9cdaabc799b2d08df08694a00b10c781dd2c37dc2a512c0f39903bb8772856"
+    },
+    {
+      "name": "restore-platform-auth.sql",
+      "bytes": 25778,
+      "sha256": "9a3fa7984da0b04ff1e1c0721de24083458282712beb2e228016fc9c16aef1ad"
+    }
+  ]
+}

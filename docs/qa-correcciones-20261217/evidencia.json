@@ -1,0 +1,69 @@
+{
+  "runtimeErrors": [],
+  "views": [
+    {
+      "view": "provision",
+      "width": 390
+    },
+    {
+      "view": "stock",
+      "width": 390
+    },
+    {
+      "view": "recibos",
+      "width": 390
+    },
+    {
+      "view": "provision",
+      "width": 768
+    },
+    {
+      "view": "stock",
+      "width": 768
+    },
+    {
+      "view": "recibos",
+      "width": 768
+    },
+    {
+      "view": "provision",
+      "width": 1024
+    },
+    {
+      "view": "stock",
+      "width": 1024
+    },
+    {
+      "view": "recibos",
+      "width": 1024
+    },
+    {
+      "view": "provision",
+      "width": 1600
+    },
+    {
+      "view": "stock",
+      "width": 1600
+    },
+    {
+      "view": "recibos",
+      "width": 1600
+    }
+  ],
+  "purchase": {
+    "source_quantity": 2,
+    "source_label": "SACO",
+    "base_quantity": 45,
+    "base_unit_symbol": "KG",
+    "physical_inventory_unit_id": "4b34006e-af94-4c44-bdd6-4bd11955b875"
+  },
+  "exactProvisionCases": true,
+  "provisionExcel": [
+    "Provisiones"
+  ],
+  "comprasExcel": [
+    "Compras almacén"
+  ],
+  "receiptCostPerArroba": 112.5,
+  "supervisorFinancialRestrictions": true
+}

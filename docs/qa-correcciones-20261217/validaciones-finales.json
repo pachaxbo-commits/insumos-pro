@@ -1,0 +1,15 @@
+{
+  "typescript": "PASS npx tsc --noEmit",
+  "lint": "PASS npm run lint",
+  "build": "PASS npm run build -- --webpack",
+  "domainTests": {
+    "passed": 37,
+    "failed": 0
+  },
+  "physicalRpcRollback": "PASS including audited rectification replay and FIFO 21 KG Bs 210",
+  "legacyPurchaseRectification": "PASS",
+  "authenticatedUI": "PASS admin and Supervisor; four widths; purchase reload; exact five provision rows; Excel and PDF; no runtime errors",
+  "production": "read-only audit only; 152 migrations; no deployment",
+  "knownBaselineFailure": "qb_commercial_quantity_sale_rollback.sql: CUARTILLA fails identically on restored 152 and migrated schema",
+  "releaseReady": false
+}

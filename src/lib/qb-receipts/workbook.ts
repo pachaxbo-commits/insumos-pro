@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { receiptReferenceAmounts } from "./line-pricing.ts";
 import type { QbReceipt } from "@/types/qb-receipts";
 
 export async function buildReceiptWorkbook(receipt: QbReceipt, internal: boolean) {
@@ -10,7 +11,7 @@ export async function buildReceiptWorkbook(receipt: QbReceipt, internal: boolean
   const headers = internal ? [
     "Producto", "Cantidad comercial", "Unidad comercial", "Entregado", "Unidad base",
     "Peso real", "Unidad de peso", "Peso normalizado (KG)", "Venta por unidad (Bs)", "Venta total (Bs)",
-    "Costo total (Bs)", "Margen total (Bs)",
+    "Costo total (Bs)", "Margen total (Bs)", "Costo ref./ARROBA", "Precio ref./ARROBA",
   ] : ["Producto", "Cantidad entregada", "Total (Bs)"];
   sheet.addRow(headers).font = { bold: true };
 
@@ -22,6 +23,7 @@ export async function buildReceiptWorkbook(receipt: QbReceipt, internal: boolean
       sheet.addRow([line.productName, quantity, line.lineTotal]);
       continue;
     }
+    const references=receiptReferenceAmounts(line);
     const values = [
       line.productName, line.commercialQuantitySnapshot, line.commercialUnitLabelSnapshot,
       line.deliveredBaseQuantity, line.baseUnitSymbol, line.actualWeightValue,
@@ -29,6 +31,7 @@ export async function buildReceiptWorkbook(receipt: QbReceipt, internal: boolean
       line.inputMode === "amount_bs" ? null : line.finalUnitPrice, line.lineTotal,
       line.costTotalPrecise === null ? null : Number(line.costTotalPrecise),
       line.profitTotalPrecise === null ? null : Number(line.profitTotalPrecise),
+      references.costPerArroba,references.salePerArroba,
     ];
     sheet.addRow(values);
   }

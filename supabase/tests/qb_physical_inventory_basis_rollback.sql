@@ -1,0 +1,43 @@
+begin;
+do $$
+declare actor uuid; kg uuid; unit uuid; product uuid:=gen_random_uuid(); customer uuid:=gen_random_uuid(); location uuid:=gen_random_uuid(); receipt uuid; line uuid; option uuid; ord uuid; item uuid; stamp timestamptz; r uuid; rect_key uuid:=gen_random_uuid();
+begin
+ select id into strict actor from profiles where role in ('admin','administrador') and is_active limit 1;
+ perform set_config('request.jwt.claim.sub',actor::text,true);
+ select id into strict kg from qb_units where code='kg';select id into strict unit from qb_units where code='unidad';
+ insert into products(id,name,stock_current,stock_minimum,purchase_price,sale_price,is_active,is_sellable,controls_actual_weight) values(product,'QA PIMENTÓN DOS BASES',5,0,0,100,true,true,false);
+ insert into qb_product_unit_settings(product_id,base_unit_id,inventory_unit_id,base_inventory_unit_id,base_price_unit_id,base_sale_price,is_qb_active,is_visible_in_qb_catalog) values(product,unit,unit,unit,unit,100,true,true);
+ receipt:=save_qb_physical_warehouse_purchase(null,null,jsonb_build_object('product_id',product,'date',current_date,'quantity',2,'unit_cost',225,'label','SACO'),45,kg);
+ select id into strict line from qb_merchandise_receipt_lines where receipt_id=receipt;
+ if (select stock_current from products where id=product)<>5 then raise exception 'Draft changed original UNIT balance';end if;
+ if not exists(select 1 from qb_merchandise_receipt_lines l join qb_conversion_snapshots s on s.id=l.conversion_snapshot_id where l.id=line and l.base_unit_id=kg and l.base_quantity=45 and s.snapshot->>'actual_unit_id'=kg::text) then raise exception 'Physical draft unit/quantity not persisted';end if;
+ perform confirm_qb_warehouse_purchase_draft(receipt);perform confirm_qb_warehouse_purchase_draft(receipt);
+ if (select stock_current from products where id=product)<>5 or private.qb_physical_stock(product,kg)<>45 then raise exception 'Purchase mixed units or duplicated stock';end if;
+ if not exists(select 1 from inventory_lots where product_id=product and physical_inventory_unit_id=kg and unit_cost=10) then raise exception 'Physical lot cost not in KG';end if;
+ if (select controls_actual_weight from products where id=product) then raise exception 'Purchase changed original product weight control';end if;
+ select updated_at into stamp from qb_merchandise_receipt_lines where id=line;
+ perform rectify_qb_confirmed_warehouse_purchase(line,stamp,product,2,225,null,'SACO',null,null,null,'Nota corregida en QA',45,kg,'Rectificación auditada QA física',rect_key);
+ perform rectify_qb_confirmed_warehouse_purchase(line,stamp,product,2,225,null,'SACO',null,null,null,'Nota corregida en QA',45,kg,'Rectificación auditada QA física',rect_key);
+ if private.qb_physical_stock(product,kg)<>45 or (select stock_current from products where id=product)<>5 then raise exception 'Physical rectification changed another basis or duplicated stock';end if;
+ if (select count(*) from qb_warehouse_purchase_rectifications where idempotency_key=rect_key)<>1 then raise exception 'Physical rectification not idempotent';end if;
+
+ select a.id into strict option from qb_product_allowed_units a join qb_units u on u.id=a.unit_id where a.product_id=product and a.usage_context='pedido' and a.physical_inventory_unit_id=kg and u.symbol='SACO';
+ insert into auth.users(id,email) values(customer,'physical-'||customer||'@qa.invalid');
+ insert into customer_accounts(id,email,full_name,business_name,responsible_name) values(customer,'physical-'||customer||'@qa.invalid','QA físico','QA físico','QA');
+ insert into qb_customer_locations(id,customer_account_id,address) values(location,customer,'Dirección sintética QA');
+ select created_order_id into strict ord from create_qb_internal_catalog_order('registered',customer,location,null,null,null,null,null,null,null,'QA físico',jsonb_build_array(jsonb_build_object('product_id',product,'allowed_unit_id',option,'quantity',1)),gen_random_uuid()::text);
+ select id into strict item from qb_order_items where order_id=ord;
+ if not exists(select 1 from qb_order_items where id=item and base_unit_id=kg and physical_inventory_unit_id=kg and physical_measurement_required) then raise exception 'Physical order basis not captured';end if;
+ perform save_qb_matrix_preparation_with_check_reset(item,0,1,true,21,kg,1,false,'original','QA físico',0,0,0,true,false,false,gen_random_uuid()::text);
+ select updated_at into stamp from qb_orders where id=ord;
+ perform finalize_qb_matrix_preparation(ord,stamp,gen_random_uuid()::text);
+ perform save_qb_matrix_delivery_origin_with_weight_snapshot(item,0,0,1,true,null,null,null,false,'original','QA físico',21,0,0,0,true,gen_random_uuid()::text);
+ select updated_at into stamp from qb_orders where id=ord;
+ perform confirm_qb_matrix_delivery(ord,stamp,gen_random_uuid()::text);
+ if (select stock_current from products where id=product)<>5 or private.qb_physical_stock(product,kg)<>24 then raise exception 'FIFO mixed KG with original UNIT stock';end if;
+ if not exists(select 1 from inventory_lot_consumptions where product_id=product and physical_inventory_unit_id=kg and quantity_consumed=21 and total_cost=210) then raise exception 'Physical FIFO cost incorrect';end if;
+ r:=create_qb_receipt_line_draft(customer,array[ord]);
+ if not exists(select 1 from qb_receipt_lines where receipt_id=r and commercial_quantity_snapshot=1 and commercial_unit_label_snapshot='SACO' and delivered_base_quantity=21) then raise exception 'Receipt lost commercial/physical quantities';end if;
+ raise notice 'PASS SACO -> 45 KG draft/reconfirm; FIFO 21 KG Bs 210; balance 24 KG + original 5 UNIT unchanged; receipt 1 SACO';
+end $$;
+rollback;

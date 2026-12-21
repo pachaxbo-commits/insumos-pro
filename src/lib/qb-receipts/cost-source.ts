@@ -4,6 +4,7 @@ export type FifoLotConsumptionInput = {
   quantityConsumed: Decimal.Value;
   unitCost: Decimal.Value | null;
   costStatus: "known" | "historical_unknown";
+  physicalUnitId?:string|null;
 };
 
 export type FifoReceiptLineCostResult =
@@ -46,7 +47,7 @@ export function calculateFifoReceiptLineCost(input: {
     const qty = new Decimal(consumption.quantityConsumed);
     if (!qty.isFinite() || qty.lte(0)) throw new Error("Cantidad consumida inválida");
     const rate = consumption.unitCost === null ? null : new Decimal(consumption.unitCost);
-    if (consumption.costStatus !== "known" || rate === null || !rate.isFinite() || rate.lte(0)) {
+    if (consumption.costStatus !== "known" || rate === null || !rate.isFinite() || (rate.isNegative() || (rate.isZero()&&!consumption.physicalUnitId))) {
       unknownQty = unknownQty.plus(qty);
     } else {
       knownQty = knownQty.plus(qty);
@@ -69,7 +70,7 @@ export function calculateFifoReceiptLineCost(input: {
     unknownQty.gt(0)
     || external.gt("0.000001")
     || knownQty.minus(warehouse).abs().gt("0.000001")
-    || knownCost.lte(0)
+    || knownCost.isNegative()
   ) {
     return {
       status: "pending_unknown_cost",

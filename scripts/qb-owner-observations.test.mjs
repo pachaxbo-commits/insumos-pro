@@ -114,12 +114,12 @@ test("delivery exposes preparation review separately from physical delivery and 
   assert.match(matrix, /sticky left-0 z-30/);
 });
 
-test("provision shows physical units and keeps cost entry off the operational sheet", () => {
+test("provision shows commercial units and keeps cost entry off the operational sheet", () => {
   const market = read("../src/app/(private)/matriz-operativa/mercado/market-sheet-table.tsx");
-  assert.match(market, /Comercial \/ Inv\./);
-  assert.match(market, /Inv: \{row\.inventoryUnitSymbol\}/);
-  assert.match(market, /formatPhysicalSummaryValue\(row\.requestedTotal, row\.inventoryUnitSymbol/);
-  assert.match(market, /formatQuantity\(row\.toProvision\)\} \$?\{row\.inventoryUnitSymbol\}/);
+  assert.doesNotMatch(market, /Comercial \/ Inv\.|Inv:|Pedido comercial/);
+  assert.match(market, /row\.commercialUnitLabel/);
+  assert.match(market, /quantity\(row\.requestedTotal\)/);
+  assert.match(market, /quantity\(row\.toProvision\)/);
   assert.doesNotMatch(market, /provisionCostUnit|<input|COSTO DE PROVISIÓN/i);
   const perKg = costPerBaseUnitFromReference(760, 11.25, 1);
   assert.equal(perKg, 67.55555556);

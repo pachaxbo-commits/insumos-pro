@@ -152,3 +152,38 @@ export function summarizeReceiptTracking(
     return counts;
   }, { sent: 0, pendingSend: 0, paid: 0, pendingPayment: 0 });
 }
+
+export type ReceiptConversionProof = {
+  product_id: string; base_unit_id: string; base_unit_symbol: string;
+  source_kind: string; source_label: string; source_quantity: number | string;
+  base_quantity: number | string; conversion_factor_to_base: number | string;
+  product_presentation_id: string | null;
+};
+/** A referenced historical snapshot is evidence for this receipt only. It does
+ * not regularize a legacy unit or create a catalog conversion. */
+export function resolveReceiptHistoricalBaseKilograms(proof: ReceiptConversionProof | null | undefined,
+  productId: string, baseUnitId: string | null | undefined, canonicalMass: Record<string, number>): number | null {
+  if (!proof || proof.product_id !== productId || proof.base_unit_id !== baseUnitId) return null;
+  const base = canonicalMass[proof.base_unit_symbol.trim().toUpperCase()];
+  const source = canonicalMass[proof.source_label.trim().toUpperCase()];
+  const quantity=Number(proof.source_quantity), total=Number(proof.base_quantity), factor=Number(proof.conversion_factor_to_base);
+  if (!base || ![quantity,total,factor].every(v=>Number.isFinite(v)&&v>0) || Math.abs(quantity*factor-total)>0.000001) return null;
+  if (proof.source_kind === "product_presentation" && proof.product_presentation_id) return base;
+  if (proof.source_kind === "universal_unit" && source && Math.abs(factor*base-source)<0.000001) return base;
+  return null;
+}
+
+export function receiptReferenceAmounts(line: {
+  deliveredBaseQuantity: number; costArrobaFactor: number | null; arrobaFactor: number | null;
+  costTotalPrecise: string | null; saleTotalPrecise: string | null; purchaseCostTotal: number | null; lineTotal: number | null;
+  commercialArrobaQuantity?: number | null;
+}, preview?: {costTotal: string; saleTotal: string} | null) {
+  const cost=preview?.costTotal ?? line.costTotalPrecise ?? line.purchaseCostTotal;
+  const sale=preview?.saleTotal ?? line.saleTotalPrecise ?? line.lineTotal;
+  const equivalent=(total: Decimal.Value | null,factor:number|null)=> {
+    if(total==null)return null;
+    if(line.commercialArrobaQuantity && line.commercialArrobaQuantity>0)return Number(new Decimal(total).div(line.commercialArrobaQuantity).toFixed(8));
+    return factor==null || line.deliveredBaseQuantity<=0 ? null : Number(new Decimal(total).div(line.deliveredBaseQuantity).times(factor).toFixed(8));
+  };
+  return {costPerArroba:equivalent(cost,line.costArrobaFactor),salePerArroba:equivalent(sale,line.arrobaFactor)};
+}

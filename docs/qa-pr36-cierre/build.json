@@ -1,0 +1,6 @@
+{
+  "command": "npm run build -- --webpack",
+  "exitCode": 0,
+  "passed": true,
+  "completedAt": "2026-12-20T21:02:20.262Z"
+}
