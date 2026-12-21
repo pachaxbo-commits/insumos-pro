@@ -79,8 +79,11 @@ export function MarketSheetTable({
               PRODUCTOS CON PEDIDO · {model.totalLineCount} CLIENTE-PRODUCTO
             </th>
             {model.customers.map((customer, customerIndex) => (
-              <th key={customer.key} className="border-y-2 border-r border-emerald-800 px-2 py-1 text-center align-middle text-sm font-bold leading-none text-emerald-950">
-                {model.customerLineCounts[customerIndex]}
+              <th key={customer.key} className="border-y-2 border-x border-emerald-800 p-0 text-center align-middle text-sm font-bold leading-none text-emerald-950">
+                <div className="grid grid-cols-[minmax(0,1fr)_2rem] items-center px-2 py-1">
+                  <span>{model.customerLineCounts[customerIndex]}</span>
+                  <span aria-hidden="true" />
+                </div>
               </th>
             ))}
             <th className="border-y-2 border-emerald-800" colSpan={5} />
