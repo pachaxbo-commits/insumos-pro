@@ -6,6 +6,8 @@ export type QbReceiptComparisonUnit = {
   id: string;
   name: string;
   symbol: string;
+  code?: string;
+  conversionFactorToBase?: number;
 };
 
 export type QbReceiptOrderStatus = "borrador" | "emitido" | "anulado";
@@ -25,6 +27,8 @@ export type QbReceiptLine = {
   commercialQuantitySnapshot: number | null;
   commercialUnitLabelSnapshot: string | null;
   commercialTariffUnitSnapshot?: string | null;
+  baseUnitId?: string | null;
+  baseUnitKgFactor?: number | null;
   baseUnitSymbol: string;
   visibleUnitLabel: string;
   inputMode: "quantity" | "amount_bs";
@@ -63,7 +67,7 @@ export type QbReceiptLine = {
   saleTotalPrecise: string | null;
   profitUnitPrecise: string | null;
   profitTotalPrecise: string | null;
-  costSource: "manual" | "purchase_snapshot" | "fifo" | "configured_rule" | null;
+  costSource: "manual" | "purchase_snapshot" | "fifo" | "configured_rule" | "purchase_reference" | null;
   costRuleId: string | null;
   costBasisSnapshot: "commercial_unit" | "actual_weight" | null;
   costRateSnapshot: string | null;

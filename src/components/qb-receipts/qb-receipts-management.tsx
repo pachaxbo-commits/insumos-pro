@@ -997,7 +997,6 @@ function DraftEditor({
 function ReceiptCard({
   receipt,
   relatedReceipts,
-  hideMonthlySummary = false,
   comparisonUnits,
   updateAction,
   updatePending,
@@ -1085,7 +1084,8 @@ function ReceiptCard({
 
         {receipt.pricingMode === "line_cost_markup" ?
           <ReceiptLineWorkspace receipt={receipt} relatedReceipts={relatedReceipts}
-            hideMonthlySummary={hideMonthlySummary}
+            comparisonUnits={comparisonUnits}
+            hideMonthlySummary={true}
             emitAction={emitAction} emitPending={emitPending}
             voidAction={voidAction} voidPending={voidPending} /> : null}
         {receipt.pricingMode === "legacy" && receipt.status !== "borrador" ? (
@@ -1472,6 +1472,126 @@ function ReceiptCustomerView({
   );
 }
 
+function ReceiptMonthlySummaryTab({ receipts }: { receipts: QbReceipt[] }) {
+  const [customerId, setCustomerId] = useState("all");
+  const [month, setMonth] = useState(currentBoliviaMonth);
+  const customers = [...new Map(receipts.map((receipt) =>
+    [receipt.customerId, receipt.customerName])).entries()]
+    .sort((left, right) => left[1].localeCompare(right[1], "es"));
+  const monthlyReceipts = receipts.filter((receipt) => {
+    if (receipt.status !== "emitido") return false;
+    if (customerId !== "all" && receipt.customerId !== customerId) return false;
+    const date = receipt.periodEnd ?? receipt.issuedAt ?? receipt.createdAt;
+    return date?.slice(0, 7) === month;
+  });
+  const knownCostReceipts = monthlyReceipts.filter((receipt) => receipt.costTotalPrecise !== null
+    || (receipt.lines.length > 0 && receipt.lines.every((line) => line.purchaseCostTotal !== null)));
+  const summary = summarizeReceipts(knownCostReceipts.map((receipt) => ({
+    customerId: receipt.customerId,
+    date: (receipt.periodEnd ?? receipt.issuedAt ?? receipt.createdAt).slice(0, 10),
+    status: receipt.status,
+    costTotal: receipt.costTotalPrecise ?? receipt.lines.reduce((sum, line) => sum + (line.purchaseCostTotal ?? 0), 0),
+    saleTotal: receipt.saleTotalPrecise ?? receipt.totalAmount,
+  })));
+  const tracking = summarizeReceiptTracking(monthlyReceipts);
+
+  return (
+    <div className="space-y-3 rounded-lg border bg-white p-3">
+      <div className="flex flex-wrap items-end gap-3 text-xs">
+        <label className="flex flex-col gap-1 font-medium">
+          Cliente
+          <select
+            className="block h-9 rounded-md border bg-white px-2 text-sm font-normal"
+            value={customerId}
+            onChange={(event) => setCustomerId(event.target.value)}
+          >
+            <option value="all">Todos los clientes</option>
+            {customers.map(([id, name]) => (
+              <option key={id} value={id}>{name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 font-medium">
+          Mes
+          <Input
+            type="month"
+            className="h-9 w-44 text-sm font-normal"
+            value={month}
+            onChange={(event) => setMonth(event.target.value)}
+          />
+        </label>
+        <div className="ml-auto flex flex-wrap gap-2 pb-1 text-xs">
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800">{tracking.sent} enviados</span>
+          <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 font-semibold text-rose-800">{tracking.pendingSend} no enviados</span>
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800">{tracking.paid} pagados</span>
+          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-semibold text-amber-900">{tracking.pendingPayment} pendientes de pago</span>
+        </div>
+      </div>
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="bg-slate-100 text-left text-xs uppercase">
+            <tr>
+              <th className="px-3 py-2">Cliente</th>
+              <th className="px-3 py-2">Pedido / Recibo</th>
+              <th className="px-3 py-2">Fecha</th>
+              <th className="px-3 py-2">Pago</th>
+              <th className="px-3 py-2 text-right">Costo Bs</th>
+              <th className="px-3 py-2 text-right">Venta Bs</th>
+              <th className="px-3 py-2 text-right">Utilidad Bs</th>
+              <th className="px-3 py-2 text-right">% Utilidad</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {monthlyReceipts.map((receipt) => {
+              const knownCost = receipt.costTotalPrecise ?? (receipt.lines.length > 0 && receipt.lines.every((line) => line.purchaseCostTotal !== null)
+                ? receipt.lines.reduce((sum, line) => sum + (line.purchaseCostTotal ?? 0), 0) : null);
+              const sale = Number(receipt.saleTotalPrecise ?? receipt.totalAmount);
+              const profit = knownCost === null ? null : sale - Number(knownCost);
+              return (
+                <tr key={receipt.id} className="hover:bg-slate-50">
+                  <td className="px-3 py-2 font-medium">{receipt.customerName}</td>
+                  <td className="px-3 py-2 font-mono text-xs">
+                    <Link href={`/recibos/${receipt.id}`} className="text-emerald-800 underline">
+                      {receipt.orders.map((order) => order.orderReference).join(", ")} / {receipt.number}
+                    </Link>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2">{(receipt.periodEnd ?? receipt.issuedAt ?? receipt.createdAt).slice(0, 10)}</td>
+                  <td className="px-3 py-2 uppercase text-xs">{receipt.paymentStatus}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{knownCost === null ? "Sin costo" : money(Number(knownCost))}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(sale)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{profit === null ? "Sin costo histórico" : money(profit)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{profit === null || sale === 0 ? "—" : `${(profit / sale * 100).toFixed(2)}%`}</td>
+                </tr>
+              );
+            })}
+            {!monthlyReceipts.length ? (
+              <tr>
+                <td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">
+                  Sin recibos emitidos en este mes.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+          <tfoot className="border-t bg-emerald-50 font-semibold">
+            <tr>
+              <td colSpan={4} className="px-3 py-2">TOTAL MENSUAL ({knownCostReceipts.length} con costo)</td>
+              <td className="px-3 py-2 text-right tabular-nums">{money(Number(summary.total.costTotal))}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{money(Number(summary.total.saleTotal))}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{money(Number(summary.total.profitTotal))}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{Number(summary.total.marginPercent).toFixed(2)}%</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {knownCostReceipts.length !== monthlyReceipts.length ? (
+        <p className="text-xs text-amber-700">
+          Hay recibos históricos sin costo; no se incluyen en los totales de utilidad.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function QbReceiptsManagement({
   receipts,
   pendingGroups,
@@ -1483,7 +1603,7 @@ export function QbReceiptsManagement({
   receipts: QbReceipt[];
   pendingGroups: QbReceiptCustomerGroup[];
   comparisonUnits: QbReceiptComparisonUnit[];
-  initialSection?: "pendientes" | "borradores" | "emitidos" | "historial" | "general";
+  initialSection?: "pendientes" | "borradores" | "emitidos" | "historial" | "mensual" | "general";
   error?: string;
   userRole: UserRole;
 }) {
@@ -1588,6 +1708,7 @@ export function QbReceiptsManagement({
             <History className="size-4" />
             Historial por cliente
           </TabsTrigger>
+          {!isSupervisor ? <TabsTrigger value="mensual" className="h-auto min-h-11 flex-none px-4">Resumen mensual</TabsTrigger> : null}
           {!isSupervisor ? <TabsTrigger value="general" className="h-auto min-h-11 flex-none px-4">Resumen general</TabsTrigger> : null}
         </TabsList>
 
@@ -1625,6 +1746,7 @@ export function QbReceiptsManagement({
         <TabsContent value="historial">
           <ReceiptHistoryPanel receipts={historyReceipts} isSupervisor={isSupervisor} renderReceipts={(items) => receiptCards(items, "No hay historial para este cliente.", true)} />
         </TabsContent>
+        {!isSupervisor ? <TabsContent value="mensual"><ReceiptMonthlySummaryTab receipts={receipts} /></TabsContent> : null}
         {!isSupervisor ? <TabsContent value="general"><ReceiptGeneralSummary receipts={receipts} /></TabsContent> : null}
       </Tabs>
     </div>

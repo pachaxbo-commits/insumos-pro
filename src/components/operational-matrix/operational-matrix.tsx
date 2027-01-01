@@ -1403,7 +1403,7 @@ export function OperationalMatrix({
   };
   return (
     <div className="w-full min-w-0 space-y-2">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-white px-2 py-1.5 shadow-xs">
+      <div className="sticky top-[var(--qb-app-header-height,61px)] z-40 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur-xs">
         <OperationalDateFilter
           currentDate={operationalDate}
           mode={stage}

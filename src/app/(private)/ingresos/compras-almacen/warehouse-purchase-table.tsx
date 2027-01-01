@@ -38,6 +38,8 @@ export function WarehousePurchaseTable({ observations = [], date, rows, expenses
   const [pickerId, setPickerId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [rowSearch, setRowSearch] = useState("");
+  const [rowStatusFilter, setRowStatusFilter] = useState<"all" | "borrador" | "confirmado" | "pending_measure">("all");
   const productPickerTriggers = useRef(new Map<number, HTMLButtonElement>());
 
   const unitById = useMemo(() => new Map(units.map((unit) => [unit.id, unit])), [units]);
@@ -45,6 +47,15 @@ export function WarehousePurchaseTable({ observations = [], date, rows, expenses
   const referenceUnits = units.filter((unit) => unit.isActive && unit.dimensionCode !== "legacy_dump" && unit.factorToBase > 0 && !["BS", "BOB"].includes(unit.symbol.toUpperCase()));
   const normalizedSearch = search.trim().toLocaleLowerCase("es");
   const filteredProducts = normalizedSearch ? products.filter((product) => product.name.toLocaleLowerCase("es").includes(normalizedSearch)) : [];
+  const normalizedRowSearch = rowSearch.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const visibleRows = useMemo(() => rows.filter((row) => {
+    if (rowStatusFilter === "borrador" && row.status !== "borrador") return false;
+    if (rowStatusFilter === "confirmado" && row.status !== "confirmado") return false;
+    if (rowStatusFilter === "pending_measure" && (row.status !== "borrador" || row.actualBaseQuantityRecorded)) return false;
+    if (!normalizedRowSearch) return true;
+    const text = `${row.productName} ${row.unitLabel} ${row.notes}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    return text.includes(normalizedRowSearch);
+  }), [rows, rowStatusFilter, normalizedRowSearch]);
   const sheetTotal = rows.reduce((sum, row) => sum + (row.total ?? 0), 0);
 
   function updateDraft(id: number, patch: Partial<Draft>) {
@@ -174,20 +185,35 @@ export function WarehousePurchaseTable({ observations = [], date, rows, expenses
       </div>
     </div>
     {message?.text ? <p role={message.success ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-sm print:hidden ${message.success ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900"}`}>{message.text}</p> : null}
-    <section className="rounded-2xl border bg-white p-3 shadow-sm sm:p-5">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div><h2 className="font-semibold">Hoja de compras · {date}</h2><p className="text-xs text-muted-foreground">Una fila por compra. Las compras repetidas permanecen separadas.</p></div>
-        {showExpenses ? <strong>Total Bs {money(sheetTotal)}</strong> : null}
+    <section className="rounded-2xl border bg-white p-3 shadow-sm sm:p-4">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <h2 className="text-sm font-semibold">Hoja de compras · {date}</h2>
+            <p className="text-[11px] text-muted-foreground">{rows.length} guardada(s) · {drafts.length} en edición</p>
+          </div>
+          {canManage ? <button type="button" onClick={() => { setDrafts((current) => [...current, newDraft(nextId)]); setNextId((id) => id + 1); }} className="rounded-lg border border-emerald-700 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 print:hidden">+ Nueva compra</button> : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <input type="search" value={rowSearch} onChange={(event) => setRowSearch(event.target.value)} placeholder="Filtrar compras…" aria-label="Filtrar compras guardadas" className="h-8 w-44 rounded-lg border px-2 text-xs" />
+          <select aria-label="Filtrar compras por estado" value={rowStatusFilter} onChange={(event) => setRowStatusFilter(event.target.value as typeof rowStatusFilter)} className="h-8 rounded-lg border bg-white px-2 text-xs">
+            <option value="all">Todos ({rows.length})</option>
+            <option value="borrador">Borradores</option>
+            <option value="pending_measure">Pendiente medir</option>
+            <option value="confirmado">Confirmados</option>
+          </select>
+          {showExpenses ? <strong className="text-sm tabular-nums">Total Bs {money(sheetTotal)}</strong> : null}
+        </div>
       </div>
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[1120px] border-collapse text-sm">
-          <thead className="bg-slate-100 text-left text-xs uppercase"><tr>
-            <th className="w-10 border-r p-2">N°</th><th className="min-w-56 border-r p-2">Descripción</th><th className="min-w-40 border-r p-2">Ud compra</th>
-            <th className="w-24 border-r p-2 text-right">Cant.</th><th className="w-24 border-r p-2 text-right">PU compra Bs</th>{showExpenses ? <th className="w-24 border-r p-2 text-right">Total Bs</th> : null}
-            <th className="min-w-52 border-r p-2">PU referencial</th><th className="min-w-52 border-r p-2">Observaciones</th><th className="min-w-48 border-r p-2">Cargar stock</th><th className="w-48 p-2 print:hidden">Estado / acción</th>
+        <table className="w-full min-w-[1060px] border-collapse text-xs">
+          <thead className="sticky top-0 z-10 bg-slate-100 text-left text-[11px] uppercase"><tr>
+            <th className="w-8 border-r px-1.5 py-1.5">N°</th><th className="min-w-44 border-r px-2 py-1.5">Descripción</th><th className="min-w-36 border-r px-2 py-1.5">Ud compra</th>
+            <th className="w-20 border-r px-2 py-1.5 text-right">Cant.</th><th className="w-24 border-r px-2 py-1.5 text-right">PU compra Bs</th>{showExpenses ? <th className="w-24 border-r px-2 py-1.5 text-right">Total Bs</th> : null}
+            <th className="min-w-44 border-r px-2 py-1.5">PU referencial</th><th className="min-w-40 border-r px-2 py-1.5">Observaciones</th><th className="min-w-44 border-r px-2 py-1.5">Cargar stock</th><th className="w-40 px-2 py-1.5 print:hidden">Estado / acción</th>
           </tr></thead>
           <tbody>
-            {rows.map((row, index) => {
+            {visibleRows.map((row, index) => {
               const options = purchaseOptionsFor(row.productId).filter((option) => option.allowedUnitId !== null)
                 .map((option) => ({ id: option.allowedUnitId as string, label: purchaseOptionLabel(option.id, row.productId) }));
               if (row.allowedUnitId && !options.some((option) => option.id === row.allowedUnitId)) options.push({ id: row.allowedUnitId, label: row.unitLabel });
@@ -233,7 +259,7 @@ export function WarehousePurchaseTable({ observations = [], date, rows, expenses
                 <td className="p-2"><button type="button" disabled={!valid || pending} onClick={() => saveDraft(draft)} className="rounded-md bg-emerald-800 px-2 py-1.5 text-xs text-white disabled:opacity-50">Guardar borrador</button><button type="button" onClick={() => setDrafts((current) => current.filter((item) => item.id !== draft.id))} className="ml-1 text-xs text-slate-600 underline">Quitar</button></td>
               </tr>;
             })}
-            {rows.length === 0 && drafts.length === 0 ? <tr><td colSpan={showExpenses ? 10 : 9} className="p-5 text-center text-slate-500">No hay compras en esta fecha. Agrega una fila para comenzar.</td></tr> : null}
+            {visibleRows.length === 0 && drafts.length === 0 ? <tr><td colSpan={showExpenses ? 10 : 9} className="p-4 text-center text-slate-500">{rows.length ? "No hay compras que coincidan con el filtro." : "No hay compras en esta fecha. Agrega una fila para comenzar."}</td></tr> : null}
           </tbody>
           {showExpenses ? <tfoot><tr className="border-t-2 bg-slate-50 font-semibold"><td colSpan={5} className="p-2 text-right">TOTAL GUARDADO</td><td className="p-2 text-right">{money(sheetTotal)}</td><td colSpan={4} /></tr></tfoot> : null}
         </table>

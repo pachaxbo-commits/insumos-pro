@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FileSpreadsheet } from "lucide-react";
@@ -21,6 +22,31 @@ const keyByPath: Record<string, MenuKey> = {
 
 export function AppHeader({ user, appearance }: { user: SessionUser; appearance: AppAppearance }) {
   const pathname = usePathname();
+  const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const element = headerRef.current;
+    if (!element) return;
+    const syncHeight = () => {
+      const height = Math.ceil(element.getBoundingClientRect().height);
+      if (height > 0) {
+        document.documentElement.style.setProperty("--qb-app-header-height", `${height}px`);
+      }
+    };
+    syncHeight();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", syncHeight);
+      return () => window.removeEventListener("resize", syncHeight);
+    }
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(element);
+    window.addEventListener("resize", syncHeight);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", syncHeight);
+    };
+  }, []);
+
   const activePaths = [
     "/", "/pedidos", "/matriz-operativa", "/stock", "/recibos",
     "/clientes", "/configuracion",
@@ -41,7 +67,7 @@ export function AppHeader({ user, appearance }: { user: SessionUser; appearance:
   );
 
   return (
-    <header className="flex min-w-0 items-center gap-3 border-b border-slate-200 bg-slate-100/95 px-3 py-2.5 lg:px-5">
+    <header ref={headerRef} className="flex min-w-0 items-center gap-3 border-b border-slate-200 bg-slate-100/95 px-3 py-2.5 lg:px-5">
       <Link href="/" aria-label={`${appearance.systemName}, inicio`} className="shrink-0">
         <QbInsumosBrand variant="compact" systemName={appearance.systemName} logoUrl={appearance.logoUrl} />
       </Link>

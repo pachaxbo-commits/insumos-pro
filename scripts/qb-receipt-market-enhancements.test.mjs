@@ -143,7 +143,8 @@ test("the generated file is a real printable Excel workbook", async () => {
   assert.match(tableView, /slice\(index \* 2, index \* 2 \+ 2\)/, "Browser print divides customers into readable horizontal pages");
   assert.match(tableView, /cantidad solicitada/i);
   assert.match(tableView, /PRODUCTOS CON PEDIDO/);
-  assert.match(tableView, /border-y-2 border-r border-emerald-800 px-2 py-1 text-center align-middle text-sm font-bold/, "Customer counts are centered, larger, and separated at the customer column edge");
+  assert.match(tableView, /border-y-2 border-x border-emerald-800 p-0 text-center align-middle text-sm font-bold/, "Customer counts are centered, larger, and separated at the customer column edge");
+  assert.match(tableView, /grid grid-cols-\[minmax\(0,1fr\)_2rem\] items-center px-2 py-1/, "Customer footer counts align with the quantity column beside the check column");
   assert.doesNotMatch(tableView, /left-1\/2 border-l border-emerald-800/, "No inner divider runs through the count");
   assert.equal((tableView.match(/model\.customerLineCounts\[customerIndex\]/g) ?? []).length, 1, "The existing screen footer renders one count per customer");
   assert.equal((tableView.match(/<tfoot>/g) ?? []).length, 1, "The print layout keeps its existing content without a new summary row");

@@ -485,7 +485,10 @@ function buildInventory(bundle: Bundle, filters: QbReportFilters): QbInventoryRe
   return bundle.products
     .flatMap((product) => {
       const settings = settingsByProduct.get(getId(product.id));
-      const stockCurrent = num(product.stock_current);
+      const consolidatedOriginal = bundle.physicalBalances.find(
+        (b) => b.basis === "original" && b.product_id === product.id,
+      );
+      const stockCurrent = consolidatedOriginal ? num(consolidatedOriginal.quantity) : num(product.stock_current);
       const stockMin = num(product.stock_min);
       const stockStatus =
         stockCurrent < 0

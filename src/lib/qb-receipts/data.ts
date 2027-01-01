@@ -17,6 +17,7 @@ import type {
 } from "@/types/qb-receipts";
 import type { UserRole } from "@/types/auth";
 import { resolveWeightUnitFactor } from "@/lib/qb-receipts/unit-cost-normalization";
+import { resolveWeightFactorFromSymbol } from "@/lib/qb-receipts/cost-unit-selector";
 
 type ReceiptRow = {
   id: string;
@@ -454,12 +455,17 @@ async function getReceiptParts(
   const proofIds=[...new Set(lineRows.map(line=>line.conversion_snapshot_id).filter((id):id is string=>Boolean(id)))];
   const proofs=new Map<string,ReceiptConversionProof>();
   const canonicalMass: Record<string,number>={};
+  const weightUnitsBySymbol: Array<{ id: string; name: string; symbol: string; code?: string; conversionFactorToBase: number }> = [];
   if(proofIds.length){
     const {data,error}=await supabase.from("qb_conversion_snapshots").select("id,product_id,base_unit_id,base_unit_symbol,source_kind,source_label,source_quantity,base_quantity,conversion_factor_to_base,product_presentation_id").in("id",proofIds);
     if(error)throw new Error("No se pudieron comprobar las equivalencias históricas del recibo.");
     for(const proof of data??[])proofs.set(proof.id,proof as ReceiptConversionProof);
-    const {data:mass}=await supabase.from("qb_units").select("code,name,symbol,conversion_factor_to_base,dimension:qb_unit_dimensions!inner(code)").eq("is_active",true).eq("dimension.code","peso");
-    for(const unit of mass??[])for(const name of [unit.code,unit.name,unit.symbol])canonicalMass[String(name).trim().toUpperCase()]=Number(unit.conversion_factor_to_base);
+  }
+  const {data:mass}=await supabase.from("qb_units").select("id,code,name,symbol,conversion_factor_to_base,dimension:qb_unit_dimensions!inner(code)").eq("is_active",true).eq("dimension.code","peso");
+  for(const unit of mass??[]){
+    const factor=Number(unit.conversion_factor_to_base);
+    for(const name of [unit.code,unit.name,unit.symbol])canonicalMass[String(name).trim().toUpperCase()]=factor;
+    if(Number.isFinite(factor)&&factor>0)weightUnitsBySymbol.push({id:String(unit.id),name:String(unit.name),symbol:String(unit.symbol),code:String(unit.code),conversionFactorToBase:factor});
   }
 
   const priceByProduct = new Map<string, ProductPriceRow>();
@@ -595,18 +601,28 @@ async function getReceiptParts(
       const measuredKg = nullableNumberValue(row.actual_weight_kg);
       const arrobaKg = resolveWeightFactor(arrobaUnit, weightDimensionId);
       const physicalUnit = row.base_unit_id ? unitById.get(row.base_unit_id) : undefined;
-      const physicalKgFactor = resolveWeightFactor(physicalUnit, weightDimensionId) ?? resolveReceiptHistoricalBaseKilograms(
-        row.conversion_snapshot_id ? proofs.get(row.conversion_snapshot_id) : null,row.product_id,row.base_unit_id,canonicalMass);
+      const directWeightFactor = resolveWeightFactor(physicalUnit, weightDimensionId);
+      const snapshotWeightFactor = resolveReceiptHistoricalBaseKilograms(
+        row.conversion_snapshot_id ? proofs.get(row.conversion_snapshot_id) : null,
+        row.product_id,
+        row.base_unit_id,
+        canonicalMass,
+      );
+      const legacySymbolWeightFactor = resolveWeightFactorFromSymbol(row.base_unit_symbol, weightUnitsBySymbol);
+      const physicalKgFactor = directWeightFactor ?? snapshotWeightFactor ?? legacySymbolWeightFactor;
+      const isArrobaBase = isCanonicalReceiptArrobaUnit(physicalUnit?.id, arrobaUnit?.id)
+        || (physicalKgFactor !== null && arrobaKg !== null && Math.abs(physicalKgFactor - arrobaKg) < 0.000001);
       const arrobaFactor = resolveReceiptArrobaFactor({
-        isArroba: isCanonicalReceiptArrobaUnit(physicalUnit?.id, arrobaUnit?.id),
+        isArroba: isArrobaBase,
         arrobaKilograms: arrobaKg,
         unitKilograms: physicalKgFactor,
         measuredKilograms: measuredKg,
         deliveredQuantity: deliveredBase,
       });
       const costUnit = row.base_unit_id ? unitById.get(row.base_unit_id) : undefined;
+      const isArrobaCost = isCanonicalReceiptArrobaUnit(costUnit?.id, arrobaUnit?.id) || isArrobaBase;
       const costArrobaFactor = resolveReceiptArrobaFactor({
-        isArroba: isCanonicalReceiptArrobaUnit(costUnit?.id, arrobaUnit?.id),
+        isArroba: isArrobaCost,
         arrobaKilograms: arrobaKg,
         unitKilograms: physicalKgFactor,
         measuredKilograms: measuredKg,
@@ -630,6 +646,8 @@ async function getReceiptParts(
         commercialQuantitySnapshot: nullableNumberValue(row.commercial_quantity_snapshot),
         commercialUnitLabelSnapshot: row.commercial_unit_label_snapshot ?? null,
         commercialTariffUnitSnapshot: row.commercial_tariff_unit_snapshot ?? null,
+        baseUnitId: row.base_unit_id ?? null,
+        baseUnitKgFactor: physicalKgFactor,
         baseUnitSymbol: row.base_unit_symbol,
         visibleUnitLabel: row.visible_unit_label,
         inputMode: row.order_input_mode,
@@ -1019,11 +1037,17 @@ export async function getQbReceiptsData(role: UserRole): Promise<QbReceiptsData>
   if (weightDimensionId) {
     const { data: comparisonUnitData } = await supabase
       .from("qb_units")
-      .select("id, name, symbol")
+      .select("id, name, symbol, code, conversion_factor_to_base")
       .eq("dimension_id", weightDimensionId)
       .eq("is_active", true)
       .order("sort_order", { ascending: true });
-    comparisonUnits = (comparisonUnitData ?? []) as QbReceiptComparisonUnit[];
+    comparisonUnits = (comparisonUnitData ?? []).map((u) => ({
+      id: String(u.id),
+      name: String(u.name),
+      symbol: String(u.symbol),
+      code: String(u.code),
+      conversionFactorToBase: Number(u.conversion_factor_to_base),
+    }));
   }
 
   const [{ ordersByReceipt, linesByReceipt, eventsByReceipt }, pendingGroups] =

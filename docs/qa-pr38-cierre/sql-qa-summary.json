@@ -1,0 +1,55 @@
+{
+  "qaDatabase": "qb_qa_pr38_20261231",
+  "engine": "PostgreSQL 18.6 (WSL QB-Ubuntu-QA-Restaurada, isolated)",
+  "baseline": {
+    "migrations": 152,
+    "backupSource": "qb-pr36-20261219 (SHA-256 verified 4/4 files)",
+    "products": 378,
+    "customers": 43,
+    "orders": 7,
+    "receipts": 5
+  },
+  "migrationsApplied": [
+    "20261217100000_qb_inventory_physical_basis.sql (#153)",
+    "20261219230000_qb_physical_inventory_operational_contracts.sql (#154)",
+    "20261231100000_qb_stock_mermas_unit_consolidation_and_receipt_costs.sql (#155, pass 1)",
+    "20261231100000_qb_stock_mermas_unit_consolidation_and_receipt_costs.sql (#155, pass 2 idempotency PASS)"
+  ],
+  "passed": 21,
+  "failed": 0,
+  "total": 21,
+  "tests": [
+    { "test": "qb_meeting_20261231_rollback.sql", "pass": true },
+    { "test": "classified_receipts_e2e_rollback.sql", "pass": true },
+    { "test": "qb_commercial_memory_rollback.sql", "pass": true },
+    { "test": "qb_commercial_quantity_sale_rollback.sql", "pass": true },
+    { "test": "qb_delivery_origin_contract_rollback.sql", "pass": true },
+    { "test": "qb_delivery_undo_rollback.sql", "pass": true },
+    { "test": "qb_entregador_admin_role_rollback.sql", "pass": true },
+    { "test": "qb_fifo_oldest_lot_rollback.sql", "pass": true },
+    { "test": "qb_measured_capture_rollback.sql", "pass": true },
+    { "test": "qb_measured_fifo_receipt_rollback.sql", "pass": true },
+    { "test": "qb_operational_matrix_acceptance_rollback.sql", "pass": true },
+    { "test": "qb_operational_matrix_workflow_rollback.sql", "pass": true },
+    { "test": "qb_receiving_presentation_rollback.sql", "pass": true },
+    { "test": "qb_safe_physical_unit_correction_rollback.sql", "pass": true },
+    { "test": "qb_site_sales_report_rollback.sql", "pass": true },
+    { "test": "qb_standard_presentation_rollback.sql", "pass": true },
+    { "test": "qb_unmeasured_commercial_purchase_rollback.sql", "pass": true },
+    { "test": "qb_warehouse_operating_expenses_rollback.sql", "pass": true },
+    { "test": "qb_warehouse_purchase_rectification_rollback.sql", "pass": true },
+    { "test": "qb_physical_inventory_basis_rollback.sql", "pass": true },
+    { "test": "qb_physical_operations_complete_rollback.sql", "pass": true }
+  ],
+  "unitConversionMatrixSummary": {
+    "LIBRA": { "products": 68, "kgFactor": 0.453592, "canonical": "KG" },
+    "KG_legacy": { "products": 40, "kgFactor": 1, "canonical": "KG" },
+    "KG_peso": { "products": 41, "kgFactor": 1, "canonical": "KG" },
+    "CUARTILLA": { "products": 20, "kgFactor": 2.7, "canonical": "KG" },
+    "ARROBA": { "products": 5, "kgFactor": 11.25, "canonical": "KG" },
+    "QUINTAL": { "products": 1, "kgFactor": 45, "canonical": "KG" },
+    "UNIDAD": { "products": 100, "kgFactor": null, "canonical": "UNIDAD" },
+    "LITRO": { "products": 7, "kgFactor": null, "canonical": "LITRO" },
+    "ambiguousContainersUnmapped": ["PAQUETE", "BOLSA", "CAJA", "BANDEJA", "CABEZA", "SOBRE", "BS", "FRASCO", "LATA", "MAPLE", "CARGA", "BIDÓN", "BOTELLA", "JABA"]
+  }
+}

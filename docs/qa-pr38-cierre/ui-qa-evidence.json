@@ -1,0 +1,238 @@
+{
+  "startedAt": "2027-01-01T04:19:27.867Z",
+  "runtimeErrors": [],
+  "consoleErrors": [],
+  "checks": {
+    "ingresosLoaded": true,
+    "comprasAlmacenHasSearch": true,
+    "operacionesSticky1600": {
+      "headerBottom": 69,
+      "barTop": 142,
+      "barBottom": 194,
+      "found": true
+    },
+    "provisionShowsNaranja150": true,
+    "provisionFooterAlign": {
+      "hasFooter": true,
+      "text": "PRODUCTOS CON PEDIDO · 5 CLIENTE-PRODUCTO5"
+    },
+    "adminSeesResumenMensualTab": true,
+    "receiptHasNoLateralMonthlyAside": true,
+    "receiptShowsAll5Products": true,
+    "pimentonVerdeShowsLotDate": true,
+    "receiptStickyColumns": {
+      "found": true,
+      "scrolled": 400,
+      "stayedFrozen": true,
+      "before": [
+        {
+          "text": "N°",
+          "left": 37
+        },
+        {
+          "text": "Código",
+          "left": 79
+        },
+        {
+          "text": "Producto",
+          "left": 167
+        },
+        {
+          "text": "UD",
+          "left": 347
+        },
+        {
+          "text": "Cantidad comercial",
+          "left": 415
+        },
+        {
+          "text": "Peso real",
+          "left": 561
+        }
+      ],
+      "after": [
+        {
+          "text": "N°",
+          "left": 37
+        },
+        {
+          "text": "Código",
+          "left": 79
+        },
+        {
+          "text": "Producto",
+          "left": 167
+        },
+        {
+          "text": "UD",
+          "left": 347
+        },
+        {
+          "text": "Cantidad comercial",
+          "left": 415
+        },
+        {
+          "text": "Peso real",
+          "left": 561
+        }
+      ]
+    },
+    "keyboardArrowNavigation": {
+      "idRight": "qb-receipt-cell-0-1",
+      "idDown": "qb-receipt-cell-1-1",
+      "ok": true
+    },
+    "costUnitSelectCount": 0,
+    "pimentonVerdeUnitOptions": [
+      "Bs/UNIDAD",
+      "Bs/KG",
+      "Bs/LIBRA",
+      "Bs/ARROBA",
+      "Bs/CUARTILLA",
+      "Bs/KG QA"
+    ],
+    "pimentonRojoDefaultUnit": "Bs/KG",
+    "verCalculosSingleButtonCount": 1,
+    "verCalculosShowsAll5": true,
+    "verCalculosShowsPendingZanahoria": true,
+    "verCalculosShowsPvDate": true,
+    "excelStatus": 200,
+    "stockAdjustBtnVisible": true,
+    "mermaPreview150To130": true,
+    "naranjaAfterMerma": 130,
+    "supervisorHidesResumenMensualTab": true,
+    "excelClientDraftBlocked404": true,
+    "excelSheetName": "Recibo interno",
+    "excelHasAll5": true,
+    "excelRowsSnapshot": [
+      {
+        "rowNumber": 5,
+        "vals": [
+          "NARANJA QA38",
+          50,
+          "UNIDAD",
+          50,
+          "UNIDAD",
+          null,
+          null,
+          null,
+          0.55,
+          27.5,
+          27.5,
+          0
+        ]
+      },
+      {
+        "rowNumber": 6,
+        "vals": [
+          "PAPA HOLANDESA MEDIANA QA38",
+          22.5,
+          "KG",
+          22.5,
+          "KG",
+          null,
+          null,
+          null,
+          9.7778,
+          220,
+          200.00000003,
+          20,
+          100.00000002,
+          110.00000002
+        ]
+      },
+      {
+        "rowNumber": 7,
+        "vals": [
+          "PIMENTON VERDE QA38",
+          20,
+          "UNIDAD",
+          20,
+          "UNIDAD",
+          3.628736,
+          "KG",
+          3.628736,
+          0.6667,
+          13.33,
+          13.3333334,
+          0,
+          41.33670809,
+          41.33670809
+        ]
+      },
+      {
+        "rowNumber": 8,
+        "vals": [
+          "PIMENTON ROJO QA38",
+          15,
+          "UNIDAD",
+          15,
+          "UNIDAD",
+          2.721552,
+          "KG",
+          2.721552,
+          3.2255,
+          48.38,
+          48.38314667,
+          0,
+          200.00000001,
+          200.00000001
+        ]
+      },
+      {
+        "rowNumber": 9,
+        "vals": [
+          "ZANAHORIA QA38",
+          25,
+          "LIBRA",
+          25,
+          "LIBRA"
+        ]
+      }
+    ],
+    "resetProductAfterReset": 0,
+    "naranjaKardexSummary": {
+      "waste": 20,
+      "inbound": 200,
+      "outbound": 50,
+      "adjustment": 0,
+      "operations": 3,
+      "product_id": "a0000000-0000-4000-8000-000000003804",
+      "unit_symbol": "UNIDAD",
+      "product_name": "NARANJA QA38",
+      "stock_current": 130,
+      "physical_inventory_unit_id": null
+    }
+  },
+  "screenshots": [
+    "ingresos-1600.png",
+    "compras-almacen-1600.png",
+    "ingresos-390.png",
+    "operaciones-sticky-1600.png",
+    "operaciones-sticky-768.png",
+    "operaciones-sticky-390.png",
+    "provision-1600.png",
+    "provision-1024.png",
+    "provision-768.png",
+    "provision-390.png",
+    "recibos-resumen-mensual-1600.png",
+    "recibos-1600.png",
+    "recibos-ver-calculos-1600.png",
+    "recibos-1024.png",
+    "recibos-768.png",
+    "recibos-390.png",
+    "stock-1600.png",
+    "stock-merma-dialog.png",
+    "stock-390.png"
+  ],
+  "fixture": {
+    "today": "2027-01-01",
+    "pvBalance": 100,
+    "papaBalance": 180,
+    "resetBalance": 12,
+    "draftReceiptId": "704d3f03-e539-463b-b1a2-d5e90c4c2a4d",
+    "naranjaBalance": 150,
+    "issuedReceiptId": "8d5e671b-93cd-4e0f-9de2-7934a4ff01e0"
+  },
+  "completedAt": "2027-01-01T04:20:42.909Z"
+}
