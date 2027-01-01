@@ -120,6 +120,17 @@ export async function getOperationalMatrixData(
     String(item.id),
   );
   const productIds = [...new Set(itemRows.map((item) => String(item.product_id)))];
+  const consolidatedOriginalByProduct = new Map<string, number>();
+  if (productIds.length && role !== "entregador") {
+    const balancesResult = await supabase.rpc("get_qb_physical_inventory_balances", { p_products: productIds });
+    if (!balancesResult.error && Array.isArray(balancesResult.data)) {
+      for (const row of balancesResult.data as Array<{ product_id: string; quantity: number | string; basis: string }>) {
+        if (row.basis === "original") {
+          consolidatedOriginalByProduct.set(String(row.product_id), numberOr(row.quantity));
+        }
+      }
+    }
+  }
   const { data: productData, error: productError } = productIds.length
     ? await supabase.from("qb_operational_products")
         .select("id,name,stock_current,matrix_color,controls_actual_weight,category_name")
@@ -464,8 +475,10 @@ export async function getOperationalMatrixData(
       productName: String(
         (product as { name?: unknown } | null)?.name ?? "Producto",
       ),
-      stockCurrent: physicalBasis ? Number(physicalBasis.quantity??0) : numberOr(
-        (product as { stock_current?: unknown } | null)?.stock_current,
+      stockCurrent: physicalBasis ? Number(physicalBasis.quantity??0) : (
+        consolidatedOriginalByProduct.get(String(item.product_id)) ?? numberOr(
+          (product as { stock_current?: unknown } | null)?.stock_current,
+        )
       ),
       productColor:
         String(

@@ -237,33 +237,65 @@ export function StockAdjustmentDialog({
   history: Array<{ id: string; movement_type: string; quantity: number; stock_before: number; stock_after: number; reason: string; created_at: string; created_by: string | null; created_by_name: string | null }>;
   canManage: boolean;
   compact?: boolean;
-  physicalBalances?:Array<{unitId:string;unitSymbol:string;quantity:number}>;
-  originalUnitSymbol?:string;
+  physicalBalances?: Array<{ unitId: string; unitSymbol: string; quantity: number }>;
+  originalUnitSymbol?: string;
 }) {
   const [state, formAction, pending] = useActionState(createInventoryMovementAction, initialState);
-  const [type, setType] = useState("entrada");
+  const [mode, setMode] = useState<"merma" | "salida" | "reset_zero" | "entrada" | "ajuste">("merma");
   const [quantity, setQuantity] = useState("");
-  const [physicalUnit,setPhysicalUnit]=useState("");
-  const [operationKey,setOperationKey]=useState("");
-  const selectedBalance=physicalBalances.find(b=>b.unitId===physicalUnit);
+  const [reason, setReason] = useState("");
+  const [physicalUnit, setPhysicalUnit] = useState("");
+  const [operationKey, setOperationKey] = useState("");
+  const selectedBalance = physicalBalances.find((b) => b.unitId === physicalUnit);
+  const activeUnitSymbol = selectedBalance?.unitSymbol ?? originalUnitSymbol;
   const current = selectedBalance?.quantity ?? Number(product.stock_current ?? 0);
-  const amount = Number(quantity) || 0;
-  const result = type === "ajuste" ? amount : type === "salida" || type === "merma" ? current - amount : current + amount;
-  const typeLabel = type === "ajuste" ? "Corrección por conteo físico" : type === "entrada" ? "Ingreso de inventario" : "Salida de inventario";
+  const isResetZero = mode === "reset_zero";
+  const movementType = isResetZero ? "ajuste" : mode;
+  const numericQty = isResetZero ? 0 : (quantity.trim() === "" ? Number.NaN : Number(quantity));
+  const hasValidQty = isResetZero
+    ? current > 0
+    : Number.isFinite(numericQty) && (movementType === "ajuste" ? numericQty >= 0 : numericQty > 0);
+  const amount = Number.isFinite(numericQty) ? numericQty : 0;
+  const result = movementType === "ajuste"
+    ? (isResetZero ? 0 : amount)
+    : movementType === "salida" || movementType === "merma"
+      ? current - amount
+      : current + amount;
+  const delta = result - current;
+  const reasonValid = reason.trim().length >= 3;
+  const cannotSubmit = pending || !hasValidQty || result < 0 || !reasonValid || (movementType === "ajuste" && Math.abs(delta) < 1e-9);
+  const modePlaceholder =
+    mode === "merma"
+      ? "Ej.: productos dañados o vencidos"
+      : mode === "salida"
+        ? "Ej.: retiro manual o consumo interno"
+        : isResetZero
+          ? "Ej.: inventario físico real en cero"
+          : mode === "entrada"
+            ? "Ej.: ingreso por regularización"
+            : "Ej.: corrección según conteo físico";
+
   if (!canManage) return null;
   return (
-    <Dialog onOpenChange={open=>{if(open)setOperationKey(crypto.randomUUID());}}>
+    <Dialog onOpenChange={(open) => {
+      if (open) {
+        setOperationKey(crypto.randomUUID());
+        setQuantity("");
+        setReason("");
+      }
+    }}>
       <DialogTrigger asChild>
         {compact ? (
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="size-10 min-w-10 rounded-lg p-0 text-slate-700 hover:border-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-emerald-600 touch-manipulation"
-            title="Ajustar stock"
+            className="h-9 gap-1 rounded-lg px-2 text-xs text-slate-700 hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-600 touch-manipulation"
+            title="Administrar stock, mermas o restablecer a cero"
             aria-label={`Ajustar stock de ${product.name}`}
           >
-            <ArrowRightLeft className="size-4" />
+            <ArrowRightLeft className="size-3.5" />
+            <span className="hidden xl:inline">Gestionar</span>
           </Button>
         ) : (
           <Button variant="outline" size="sm" className="rounded-lg">
@@ -272,25 +304,205 @@ export function StockAdjustmentDialog({
         )}
       </DialogTrigger>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader><DialogTitle>Ajustar stock · {product.name}</DialogTitle><DialogDescription>{selectedBalance?"El ajuste conserva la unidad seleccionada y la trazabilidad de los lotes. Un ingreso sin costo quedará pendiente de valorización en Recibos.":"El movimiento queda registrado en la unidad original del producto."}</DialogDescription></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>Administrar existencias · {product.name}</DialogTitle>
+          <DialogDescription>
+            Registra mermas parciales, reducciones manuales, ingresos o restablecimiento a cero. Todo queda auditado en Kardex e historial sin eliminar el producto.
+          </DialogDescription>
+        </DialogHeader>
         <form action={formAction} className="space-y-4">
           <input type="hidden" name="product_id" value={product.id} />
-          <input type="hidden" name="physical_unit_id" value={physicalUnit}/>
-          <input type="hidden" name="expected_stock" value={current}/>
-          <input type="hidden" name="operation_key" value={operationKey}/>
-          {physicalBalances.length>0&&<label className="grid gap-2 text-sm">Unidad del saldo<select aria-label="Unidad del saldo" value={physicalUnit} onChange={event=>{setPhysicalUnit(event.target.value);setOperationKey(crypto.randomUUID());}} className="rounded border p-2"><option value="">{originalUnitSymbol} · saldo original</option>{physicalBalances.map(b=><option key={b.unitId} value={b.unitId}>{b.unitSymbol}</option>)}</select></label>}
-          {selectedBalance&&result>current&&<label className="grid gap-2 text-sm">Costo por {selectedBalance.unitSymbol} (opcional)<Input name="unit_cost" aria-label="Costo del ajuste" onChange={()=>setOperationKey(crypto.randomUUID())} type="number" min="0" step="0.00000001" placeholder="Sin costo conocido"/></label>}
-          <input type="hidden" name="reason" value={typeLabel} />
+          <input type="hidden" name="physical_unit_id" value={physicalUnit} />
+          <input type="hidden" name="expected_stock" value={current} />
+          <input type="hidden" name="operation_key" value={operationKey} />
+          <input type="hidden" name="movement_type" value={movementType} />
+          {isResetZero ? <input type="hidden" name="quantity" value="0" /> : null}
           <FormMessage state={state} />
+
+          {physicalBalances.length > 0 ? (
+            <label className="grid gap-1.5 text-sm font-medium">
+              Unidad del saldo
+              <select
+                aria-label="Unidad del saldo"
+                value={physicalUnit}
+                onChange={(event) => {
+                  setPhysicalUnit(event.target.value);
+                  setOperationKey(crypto.randomUUID());
+                }}
+                className="h-10 rounded-xl border bg-white px-3 text-sm font-normal"
+              >
+                <option value="">{originalUnitSymbol} · Saldo actual: {formatNumber(Number(product.stock_current ?? 0))}</option>
+                {physicalBalances.map((b) => (
+                  <option key={b.unitId} value={b.unitId}>
+                    {b.unitSymbol} · Saldo actual: {formatNumber(b.quantity)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2"><Label>Tipo de movimiento</Label><select name="movement_type" value={type} onChange={(e) => {setType(e.target.value);setOperationKey(crypto.randomUUID());}} className="flex h-10 w-full rounded-xl border bg-white px-3 text-sm"><option value="entrada">Ingreso de inventario</option><option value="salida">Salida de inventario</option><option value="ajuste">Corrección por conteo físico</option></select></div>
-            <div className="space-y-2"><Label htmlFor={`stock-qty-${product.id}`}>{type === "ajuste" ? "Stock contado" : "Cantidad"}</Label><Input id={`stock-qty-${product.id}`} name="quantity" type="number" min="0" step={selectedBalance?"0.000001":"0.001"} value={quantity} onChange={(e) => {setQuantity(e.target.value);setOperationKey(crypto.randomUUID());}} required className="rounded-xl" /></div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`stock-mode-${product.id}`}>Acción</Label>
+              <select
+                id={`stock-mode-${product.id}`}
+                aria-label="Tipo de movimiento"
+                value={mode}
+                onChange={(e) => {
+                  setMode(e.target.value as typeof mode);
+                  setQuantity("");
+                  setOperationKey(crypto.randomUUID());
+                }}
+                className="flex h-10 w-full rounded-xl border bg-white px-3 text-sm"
+              >
+                <option value="merma">Registrar merma parcial</option>
+                <option value="salida">Reducir stock manualmente</option>
+                <option value="reset_zero" disabled={current <= 0}>Restablecer saldo a cero (0)</option>
+                <option value="ajuste">Corrección por conteo físico</option>
+                <option value="entrada">Ingreso de inventario</option>
+              </select>
+            </div>
+
+            {!isResetZero ? (
+              <div className="space-y-1.5">
+                <Label htmlFor={`stock-qty-${product.id}`}>
+                  {movementType === "ajuste"
+                    ? `Stock contado (${activeUnitSymbol})`
+                    : mode === "merma"
+                      ? `Cantidad en merma (${activeUnitSymbol})`
+                      : `Cantidad (${activeUnitSymbol})`}
+                </Label>
+                <Input
+                  id={`stock-qty-${product.id}`}
+                  name="quantity"
+                  type="number"
+                  min={movementType === "ajuste" ? "0" : "0.000001"}
+                  max={mode === "merma" || mode === "salida" ? String(Math.max(current, 0)) : undefined}
+                  step="0.000001"
+                  value={quantity}
+                  onChange={(e) => {
+                    setQuantity(e.target.value);
+                    setOperationKey(crypto.randomUUID());
+                  }}
+                  required
+                  className="rounded-xl"
+                />
+              </div>
+            ) : (
+              <div className="flex flex-col justify-end rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <span className="font-semibold">Salida auditada a cero</span>
+                <span>Se descontarán {formatNumber(current)} {activeUnitSymbol} respetando lotes FIFO.</span>
+              </div>
+            )}
           </div>
-          <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-sm"><div><p className="text-muted-foreground">Stock anterior</p><p className="font-semibold">{formatNumber(current)}</p></div><div><p className="text-muted-foreground">Stock resultante</p><p className={cn("font-semibold", result < 0 ? "text-rose-600" : "text-emerald-700")}>{formatNumber(result)}</p></div></div>
-          <div className="space-y-2"><Label htmlFor={`stock-notes-${product.id}`}>Notas (opcional)</Label><Textarea id={`stock-notes-${product.id}`} name="notes" onChange={()=>setOperationKey(crypto.randomUUID())} placeholder="Detalle del conteo o autorización" className="rounded-xl" /></div>
-          <DialogFooter><Button type="submit" disabled={pending} className="rounded-xl">{pending ? "Guardando..." : "Confirmar movimiento"}</Button></DialogFooter>
+
+          {result > current ? (
+            <label className="grid gap-1.5 text-sm font-medium">
+              Costo unitario por {activeUnitSymbol} (opcional)
+              <Input
+                name="unit_cost"
+                aria-label="Costo del ajuste"
+                onChange={() => setOperationKey(crypto.randomUUID())}
+                type="number"
+                min="0"
+                step="0.00000001"
+                placeholder="Sin costo conocido"
+                className="rounded-xl"
+              />
+            </label>
+          ) : null}
+
+          <div className="grid grid-cols-3 gap-2 rounded-xl border bg-slate-50 p-3 text-sm">
+            <div>
+              <p className="text-xs text-muted-foreground">Saldo anterior</p>
+              <p className="font-semibold tabular-nums">{formatNumber(current)} <span className="text-xs font-normal">{activeUnitSymbol}</span></p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Variación</p>
+              <p className={cn("font-semibold tabular-nums", delta < 0 ? "text-amber-800" : delta > 0 ? "text-emerald-700" : "text-slate-500")}>
+                {delta > 0 ? "+" : ""}{formatNumber(delta)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Saldo resultante</p>
+              <p className={cn("font-semibold tabular-nums", result < 0 ? "text-rose-600" : result === 0 ? "text-amber-800" : "text-emerald-700")}>
+                {formatNumber(result)} <span className="text-xs font-normal">{activeUnitSymbol}</span>
+              </p>
+            </div>
+          </div>
+          {result < 0 ? (
+            <p role="alert" className="text-xs font-medium text-rose-700">
+              No se permiten saldos negativos. Reduce la cantidad a un máximo de {formatNumber(current)} {activeUnitSymbol}.
+            </p>
+          ) : null}
+
+          <div className="space-y-1.5">
+            <Label htmlFor={`stock-reason-${product.id}`}>Motivo obligatorio *</Label>
+            <Input
+              id={`stock-reason-${product.id}`}
+              name="reason"
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setOperationKey(crypto.randomUUID());
+              }}
+              minLength={3}
+              maxLength={500}
+              required
+              placeholder={modePlaceholder}
+              className="rounded-xl"
+            />
+            {!reasonValid && reason.length > 0 ? (
+              <p className="text-xs text-rose-700">Escribe al menos 3 caracteres explicando el motivo.</p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor={`stock-notes-${product.id}`}>Notas adicionales (opcional)</Label>
+            <Textarea
+              id={`stock-notes-${product.id}`}
+              name="notes"
+              onChange={() => setOperationKey(crypto.randomUUID())}
+              placeholder="Detalle adicional, referencia o autorización"
+              rows={2}
+              className="rounded-xl"
+            />
+          </div>
+
+          <DialogFooter>
+            <Button type="submit" disabled={cannotSubmit} className="rounded-xl">
+              {pending
+                ? "Guardando..."
+                : isResetZero
+                  ? `Restablecer ${activeUnitSymbol} a 0`
+                  : mode === "merma"
+                    ? "Confirmar merma"
+                    : "Confirmar movimiento"}
+            </Button>
+          </DialogFooter>
         </form>
-        <div className="border-t pt-4"><p className="mb-2 flex items-center gap-2 text-sm font-medium"><History className="size-4" /> Historial reciente</p>{history.length ? <div className="space-y-2 text-xs">{history.map((movement) => <div key={movement.id} className="rounded-lg border px-3 py-2"><div className="flex items-center justify-between"><span className="font-medium">{movement.movement_type} · {movement.reason}</span><span className="text-muted-foreground">{formatNumber(movement.stock_before)} → {formatNumber(movement.stock_after)}</span></div><div className="mt-1 text-muted-foreground">{new Intl.DateTimeFormat("es-BO", { dateStyle: "short", timeStyle: "short" }).format(new Date(movement.created_at))} · {movement.created_by_name ?? "Usuario no disponible"}</div></div>)}</div> : <p className="text-xs text-muted-foreground">Todavía no hay movimientos registrados.</p>}</div>
+        <div className="border-t pt-4">
+          <p className="mb-2 flex items-center gap-2 text-sm font-medium">
+            <History className="size-4" /> Historial reciente
+          </p>
+          {history.length ? (
+            <div className="space-y-2 text-xs">
+              {history.map((movement) => (
+                <div key={movement.id} className="rounded-lg border px-3 py-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">{movement.movement_type} · {movement.reason}</span>
+                    <span className="text-muted-foreground">{formatNumber(movement.stock_before)} → {formatNumber(movement.stock_after)}</span>
+                  </div>
+                  <div className="mt-1 text-muted-foreground">
+                    {new Intl.DateTimeFormat("es-BO", { dateStyle: "short", timeStyle: "short" }).format(new Date(movement.created_at))} · {movement.created_by_name ?? "Usuario no disponible"}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">Todavía no hay movimientos registrados.</p>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );

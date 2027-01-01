@@ -31,8 +31,8 @@ export default async function RecibosPage({
     );
   }
   const safeSection = section;
-  const initialSection = ["pendientes", "borradores", "emitidos", "historial", "general"].includes(safeSection ?? "")
-    ? (safeSection as "pendientes" | "borradores" | "emitidos" | "historial" | "general")
+  const initialSection = ["pendientes", "borradores", "emitidos", "historial", "mensual", "general"].includes(safeSection ?? "")
+    ? (safeSection as "pendientes" | "borradores" | "emitidos" | "historial" | "mensual" | "general")
     : undefined;
 
   return (

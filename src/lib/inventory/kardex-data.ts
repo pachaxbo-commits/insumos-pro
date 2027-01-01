@@ -109,16 +109,19 @@ export async function getStockProducts(): Promise<{ products: StockProductRow[];
     products: products.map((product) => {
       const setting = settingsByProduct.get(product.id);
       const unitId = setting?.base_inventory_unit_id ?? setting?.inventory_unit_id ?? setting?.base_unit_id;
+      const consolidatedOriginal = physical.find(b => b.product_id === product.id && b.basis === "original");
       return {
         id: product.id,
         name: product.name,
         categoryId: product.category_id,
         categoryName: product.category_name ?? "Sin categoría",
-        stockCurrent: Number(product.stock_current ?? 0),
+        stockCurrent: consolidatedOriginal ? Number(consolidatedOriginal.quantity) : Number(product.stock_current ?? 0),
         stockMin: Number(product.stock_min ?? 0),
         unitSymbol: unitId ? symbols.get(unitId) ?? "Unidad sin configurar" : "Unidad sin configurar",
         isActive: product.is_active,
-        physicalBalances:physical.filter(b=>b.product_id===product.id&&b.basis==="physical_lots").map(b=>({unitId:b.unit_id,unitSymbol:b.unit_symbol,quantity:Number(b.quantity)})),
+        physicalBalances: physical
+          .filter(b => b.product_id === product.id && b.basis === "physical_lots")
+          .map(b => ({ unitId: b.unit_id, unitSymbol: b.unit_symbol, quantity: Number(b.quantity) })),
       };
     }),
   };

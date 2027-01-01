@@ -44,7 +44,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { ProductCombobox } from "@/components/products/product-combobox";
 
 type ActionState = {
@@ -253,10 +252,20 @@ function CreateReceiptForm({
     requiresClassification && !selectedOutputs.length ? "productos resultantes" : null,
   ].filter((field): field is string => Boolean(field));
 
+  const [keepHeaderOnSave, setKeepHeaderOnSave] = useState(true);
+  const [receiptDate, setReceiptDate] = useState(getToday);
+  const [referenceCode, setReferenceCode] = useState("");
+  const [supplierName, setSupplierName] = useState("");
+
   useEffect(() => {
     if (!state.success) return;
     const frame = window.requestAnimationFrame(() => {
-      formRef.current?.reset();
+      if (!keepHeaderOnSave) {
+        formRef.current?.reset();
+        setReceiptDate(getToday());
+        setReferenceCode("");
+        setSupplierName("");
+      }
       setSelectedProductId("");
       setReceptionOptionsProductId("");
       setSelectedAllowedUnitId("");
@@ -264,7 +273,7 @@ function CreateReceiptForm({
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [state]);
+  }, [state, keepHeaderOnSave]);
 
   function selectProduct(productId: string) {
     setSelectedProductId(productId);
@@ -284,42 +293,66 @@ function CreateReceiptForm({
   }
 
   return (
-    <Card className="border-white/60 bg-card/92 shadow-sm">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 font-heading text-xl">
-          <PackageOpen className="size-5" />
-          Nuevo ingreso
-        </CardTitle>
+    <Card className="border-slate-200 bg-white shadow-xs">
+      <CardHeader className="px-4 py-3 pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2 font-heading text-base font-semibold">
+            <PackageOpen className="size-4 text-emerald-700" />
+            Nuevo ingreso
+          </CardTitle>
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={keepHeaderOnSave}
+              onChange={(event) => setKeepHeaderOnSave(event.target.checked)}
+              className="size-3.5 accent-emerald-700"
+            />
+            Conservar fecha, referencia y origen para carga rápida
+          </label>
+        </div>
       </CardHeader>
-      <CardContent>
-        <form ref={formRef} action={formAction} className="space-y-4">
+      <CardContent className="px-4 pb-4 pt-1">
+        <form ref={formRef} action={formAction} className="space-y-3">
           <FormMessage state={state} />
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Fecha</Label>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+            <div className="space-y-1">
+              <Label className="text-xs">Fecha</Label>
               <Input
                 name="receipt_date"
                 type="date"
-                defaultValue={getToday()}
+                value={receiptDate}
+                onChange={(event) => setReceiptDate(event.target.value)}
                 required
-                className="rounded-xl"
+                className="h-9 rounded-lg text-sm"
                 disabled={!canManage}
               />
             </div>
-            <div className="space-y-2">
-              <Label>Referencia interna</Label>
+            <div className="space-y-1">
+              <Label className="text-xs">Referencia interna</Label>
               <Input
                 name="reference_code"
-                placeholder="Ingreso feria / proveedor"
-                className="rounded-xl"
+                value={referenceCode}
+                onChange={(event) => setReferenceCode(event.target.value)}
+                placeholder="Feria / factura"
+                title="Código, factura o referencia para identificar este ingreso."
+                className="h-9 rounded-lg text-sm"
                 disabled={!canManage}
               />
-              <p className="text-xs text-muted-foreground">
-                Código, factura o referencia para identificar este ingreso.
-              </p>
             </div>
-            <div className="space-y-2">
-              <Label>Producto recibido</Label>
+            <div className="space-y-1">
+              <Label className="text-xs">Origen referencial</Label>
+              <Input
+                name="supplier_name"
+                value={supplierName}
+                onChange={(event) => setSupplierName(event.target.value)}
+                placeholder="Proveedor o feria"
+                title="Proveedor, feria o lugar de origen. Campo informativo; no genera cuentas por pagar."
+                className="h-9 rounded-lg text-sm"
+                disabled={!canManage}
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2 lg:col-span-3 xl:col-span-3">
+              <Label className="text-xs">Producto recibido</Label>
               <ProductCombobox
                 options={activeQbProducts.map((product) => ({
                   id: product.id,
@@ -335,8 +368,8 @@ function CreateReceiptForm({
                 ariaLabel="Producto recibido"
               />
             </div>
-            <div className="space-y-2">
-              <Label>Unidad o presentacion de recepcion</Label>
+            <div className="space-y-1 sm:col-span-2 lg:col-span-2">
+              <Label className="text-xs">Unidad o presentacion de recepcion</Label>
               <NativeSelect
                 name="allowed_unit_id"
                 value={selectedAllowedUnitId}
@@ -351,21 +384,21 @@ function CreateReceiptForm({
                 ))}
               </NativeSelect>
               {receptionOptionsLoading ? (
-                <p className="text-sm text-muted-foreground" role="status">
+                <p className="text-xs text-muted-foreground" role="status">
                   Cargando unidades y presentaciones…
                 </p>
               ) : presentationLoadError ? (
-                <p className="text-sm text-rose-700" role="alert">
+                <p className="text-xs text-rose-700" role="alert">
                   No pudimos cargar las opciones de recepción. Intenta nuevamente.
                 </p>
               ) : selectedProductId && !receptionUnits.length ? (
-                <p className="text-sm text-amber-700" role="status">
+                <p className="text-xs text-amber-700" role="status">
                   Este producto no tiene unidades o presentaciones activas permitidas para recepción.
                 </p>
               ) : null}
             </div>
-            <div className="space-y-2">
-              <Label>Cantidad recibida</Label>
+            <div className="space-y-1">
+              <Label className="text-xs">Cantidad recibida</Label>
               <Input
                 name="source_quantity"
                 type="number"
@@ -374,107 +407,95 @@ function CreateReceiptForm({
                 value={sourceQuantity}
                 onChange={(event) => setSourceQuantity(event.target.value)}
                 required
-                className="rounded-xl"
+                className="h-9 rounded-lg text-sm"
                 disabled={!canManage || receptionOptionsLoading || !selectedAllowedUnit}
               />
             </div>
-            <div className="space-y-2">
-              <Label>Costo unitario de ingreso</Label>
+            <div className="space-y-1">
+              <Label className="text-xs">Costo unitario (Bs)</Label>
               <Input
                 name="unit_cost"
                 type="number"
                 min="0"
                 step="0.0001"
                 placeholder="Opcional"
-                className="rounded-xl"
+                title="Costo por la unidad o presentación seleccionada. Opcional."
+                className="h-9 rounded-lg text-sm"
                 disabled={!canManage}
               />
-              <p className="text-xs text-muted-foreground">
-                Costo por la unidad o presentación seleccionada. Opcional.
-              </p>
             </div>
             <input
               type="hidden"
               name="requires_classification"
               value={String(requiresClassification)}
             />
-            <div className="space-y-2">
-              <Label>Origen referencial</Label>
-              <Input
-                name="supplier_name"
-                placeholder="Nombre libre, sin CxP"
-                className="rounded-xl"
-                disabled={!canManage}
-              />
-              <p className="text-xs text-muted-foreground">
-                Proveedor, feria o lugar de origen. Campo informativo; no genera cuentas por pagar.
-              </p>
-            </div>
-            <div className="space-y-2 md:col-span-2">
-              <Label>Notas</Label>
-              <Textarea name="notes" className="rounded-xl" disabled={!canManage} />
+            <div className="space-y-1 sm:col-span-2 lg:col-span-2">
+              <Label className="text-xs">Notas</Label>
+              <Input name="notes" placeholder="Observación breve (opcional)" className="h-9 rounded-lg text-sm" disabled={!canManage} />
             </div>
           </div>
-          {selectedProductId && calculatedBaseQuantity > 0 ? (
-            <div className="rounded-2xl border bg-muted/25 p-4">
-              <p className="text-sm text-muted-foreground">Total calculado</p>
-              <p className="mt-1 font-heading text-2xl font-semibold">
-                {formatNumber(calculatedBaseQuantity)} {baseUnit?.symbol ?? ""}
-              </p>
-              {selectedPresentation ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  1 {selectedPresentation.symbol.toLocaleLowerCase("es")} ={" "}
-                  {formatNumber(selectedPresentation.conversion_factor_to_base)} {baseUnit?.symbol ?? ""}
-                </p>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2.5">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              {selectedProductId && calculatedBaseQuantity > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900">
+                  Total: {formatNumber(calculatedBaseQuantity)} {baseUnit?.symbol ?? ""}
+                  {selectedPresentation ? (
+                    <span className="font-normal text-emerald-700">
+                      (1 {selectedPresentation.symbol.toLocaleLowerCase("es")} = {formatNumber(selectedPresentation.conversion_factor_to_base)} {baseUnit?.symbol ?? ""})
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+              {!pending && missingFields.length ? (
+                <span className="text-muted-foreground" role="status">
+                  Falta: {missingFields.join(", ")}.
+                </span>
               ) : null}
             </div>
-          ) : null}
+            <Button
+              type="submit"
+              size="sm"
+              disabled={
+                pending
+                || !canManage
+                || !selectedProductId
+                || !selectedAllowedUnit
+                || !sourceQuantityValid
+                || (requiresClassification && !selectedOutputs.length)
+              }
+              className="h-9 rounded-lg px-4"
+            >
+              <Save className="size-3.5" />
+              {pending ? "Guardando..." : "Crear borrador"}
+            </Button>
+          </div>
+
           {requiresClassification ? (
             selectedOutputs.length ? (
-              <Alert>
+              <Alert className="py-2">
                 <Split className="size-4" />
-                <AlertTitle>Clasificación obligatoria</AlertTitle>
-                <AlertDescription>
-                  <p>En cada ingreso deberás distribuir el 100 % entre los productos resultantes.</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                <AlertTitle className="text-sm">Clasificación obligatoria</AlertTitle>
+                <AlertDescription className="text-xs">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span>Distribuir 100 % en el borrador entre:</span>
                     {selectedOutputs.map((output) => (
-                      <Badge key={output.id} variant="outline" className="rounded-full bg-background">
+                      <Badge key={output.id} variant="outline" className="rounded-full bg-background text-xs">
                         {productsById.get(output.output_product_id ?? "")?.name ?? output.label}
                       </Badge>
                     ))}
                   </div>
-                  <p className="mt-2">Los porcentajes y cantidades se completan en el borrador.</p>
                 </AlertDescription>
               </Alert>
             ) : (
-              <Alert variant="destructive">
+              <Alert variant="destructive" className="py-2">
                 <AlertTriangle className="size-4" />
-                <AlertTitle>Configuración incompleta</AlertTitle>
-                <AlertDescription>
+                <AlertTitle className="text-sm">Configuración incompleta</AlertTitle>
+                <AlertDescription className="text-xs">
                   Este producto requiere clasificación, pero todavía no tiene productos resultantes configurados.
                 </AlertDescription>
               </Alert>
             )
-          ) : null}
-          <Button
-            type="submit"
-            disabled={
-              pending
-              || !canManage
-              || !selectedProductId
-              || !selectedAllowedUnit
-              || !sourceQuantityValid
-              || (requiresClassification && !selectedOutputs.length)
-            }
-            className="rounded-xl"
-          >
-            <Save className="size-4" />
-            {pending ? "Guardando..." : "Crear borrador"}
-          </Button>
-          {!pending && missingFields.length ? (
-            <p className="text-sm text-muted-foreground" role="status">
-              Para crear el borrador falta: {missingFields.join(", ")}.
-            </p>
           ) : null}
         </form>
       </CardContent>
@@ -791,6 +812,78 @@ function ReceiptCard({
   );
 }
 
+function CompactReceiptRow({
+  receipt,
+  outputsByProductId,
+  canManage,
+  expanded,
+  onToggle,
+}: {
+  receipt: QbMerchandiseReceiptWithRelations;
+  outputsByProductId: Map<string, QbProductClassificationOutput[]>;
+  canManage: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const firstLine = receipt.lines[0];
+  const needsClassification = receipt.lines.some((line) => {
+    if (!line.requires_classification || receipt.status !== "borrador") return false;
+    const sum = line.classification_results.reduce((acc, r) => acc + Number(r.base_quantity), 0);
+    return Math.abs(sum - line.base_quantity) > 0.001;
+  });
+  const totalCost = receipt.lines.reduce((sum, line) => sum + Number(line.total_cost ?? 0), 0);
+  const productSummary = receipt.lines.length === 1
+    ? firstLine?.product?.name ?? "Producto"
+    : `${firstLine?.product?.name ?? "Producto"} (+${receipt.lines.length - 1})`;
+
+  return (
+    <>
+      <tr className={cn("border-t text-xs hover:bg-slate-50", expanded && "bg-slate-50/70")}>
+        <td className="whitespace-nowrap px-2.5 py-2 tabular-nums">{receipt.receipt_date}</td>
+        <td className="px-2.5 py-2">
+          <span className="block font-medium text-slate-900">{receipt.reference_code || receipt.id.slice(0, 8)}</span>
+          {receipt.supplier_name ? <span className="block text-[11px] text-muted-foreground">{receipt.supplier_name}</span> : null}
+        </td>
+        <td className="px-2.5 py-2">
+          <span className="block font-medium text-slate-900">{productSummary}</span>
+          {firstLine ? <span className="block text-[11px] text-muted-foreground">{firstLine.source_label}</span> : null}
+        </td>
+        <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums">
+          {firstLine ? formatNumber(firstLine.source_quantity) : "—"}
+        </td>
+        <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums">
+          {firstLine ? `${formatNumber(firstLine.base_quantity)} ${firstLine.base_unit_symbol}` : "—"}
+        </td>
+        <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums font-medium">
+          {totalCost > 0 ? formatCurrency(totalCost) : "—"}
+        </td>
+        <td className="whitespace-nowrap px-2.5 py-2">
+          <div className="flex flex-wrap items-center gap-1">
+            <StatusBadge status={receipt.status} />
+            {needsClassification ? (
+              <Badge variant="outline" className="rounded-full border-amber-300 bg-amber-50 text-[10px] text-amber-800">
+                Clasificar
+              </Badge>
+            ) : null}
+          </div>
+        </td>
+        <td className="whitespace-nowrap px-2.5 py-2 text-right">
+          <Button type="button" variant="outline" size="sm" onClick={onToggle} className="h-7 rounded-md px-2 text-xs">
+            {expanded ? "Ocultar" : receipt.status === "borrador" ? "Gestionar" : "Detalle"}
+          </Button>
+        </td>
+      </tr>
+      {expanded ? (
+        <tr className="border-t bg-slate-50/60">
+          <td colSpan={8} className="p-3">
+            <ReceiptCard receipt={receipt} outputsByProductId={outputsByProductId} canManage={canManage} />
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+}
+
 export function QbIngresosManagement({
   receipts,
   products,
@@ -803,6 +896,11 @@ export function QbIngresosManagement({
   qbIngresosWarning,
   canManage,
 }: QbIngresosManagementProps) {
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | QbMerchandiseReceiptStatus | "clasificar">("all");
+  const [dateFilter, setDateFilter] = useState("");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
   const activeProducts = products.filter((product) => product.is_active).length;
   const draftReceipts = receipts.filter((receipt) => receipt.status === "borrador").length;
   const confirmedReceipts = receipts.filter((receipt) => receipt.status === "confirmado").length;
@@ -829,10 +927,33 @@ export function QbIngresosManagement({
       outputsByProductId.set(output.source_product_id, current);
     });
 
+  const normalizedSearch = search.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const filteredReceipts = useMemo(() => receipts.filter((receipt) => {
+    if (dateFilter && receipt.receipt_date !== dateFilter) return false;
+    if (statusFilter === "clasificar") {
+      const pendingClass = receipt.lines.some((line) => {
+        if (!line.requires_classification || receipt.status !== "borrador") return false;
+        const sum = line.classification_results.reduce((acc, r) => acc + Number(r.base_quantity), 0);
+        return Math.abs(sum - line.base_quantity) > 0.001;
+      });
+      if (!pendingClass) return false;
+    } else if (statusFilter !== "all" && receipt.status !== statusFilter) {
+      return false;
+    }
+    if (!normalizedSearch) return true;
+    const haystack = [
+      receipt.reference_code ?? "",
+      receipt.supplier_name ?? "",
+      receipt.id,
+      ...receipt.lines.map((line) => `${line.product?.name ?? ""} ${line.source_label}`),
+    ].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    return haystack.includes(normalizedSearch);
+  }), [receipts, statusFilter, dateFilter, normalizedSearch]);
+
   const canUseModule = canManage && !qbParametrizationWarning && !qbIngresosWarning;
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-4">
       {qbParametrizationWarning ? (
         <Alert className="border-amber-200 bg-amber-50 text-amber-900">
           <AlertTriangle className="size-4" />
@@ -855,35 +976,19 @@ export function QbIngresosManagement({
         </Alert>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-white/60 bg-white/70 p-4 shadow-sm">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <PackageCheck className="size-4" />
-            Productos activos
-          </p>
-          <p className="mt-2 font-heading text-3xl font-semibold">{activeProducts}</p>
-        </div>
-        <div className="rounded-2xl border border-white/60 bg-white/70 p-4 shadow-sm">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <ClipboardCheck className="size-4" />
-            Borradores
-          </p>
-          <p className="mt-2 font-heading text-3xl font-semibold">{draftReceipts}</p>
-        </div>
-        <div className="rounded-2xl border border-white/60 bg-white/70 p-4 shadow-sm">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Scale className="size-4" />
-            Clasificacion pendiente
-          </p>
-          <p className="mt-2 font-heading text-3xl font-semibold">{classificationPending}</p>
-        </div>
-        <div className="rounded-2xl border border-white/60 bg-white/70 p-4 shadow-sm">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CheckCircle2 className="size-4" />
-            Confirmados
-          </p>
-          <p className="mt-2 font-heading text-3xl font-semibold">{confirmedReceipts}</p>
-        </div>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-xs">
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1 font-medium text-slate-700">
+          <PackageCheck className="size-3.5" /> Productos activos: <b>{activeProducts}</b>
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1 font-medium text-amber-800">
+          <ClipboardCheck className="size-3.5" /> Borradores: <b>{draftReceipts}</b>
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-sky-50 px-2.5 py-1 font-medium text-sky-800">
+          <Scale className="size-3.5" /> Clasificación pendiente: <b>{classificationPending}</b>
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800">
+          <CheckCircle2 className="size-3.5" /> Confirmados: <b>{confirmedReceipts}</b>
+        </span>
       </div>
 
       <CreateReceiptForm
@@ -897,28 +1002,92 @@ export function QbIngresosManagement({
         canManage={canUseModule}
       />
 
-      <div className="space-y-4">
-        {receipts.map((receipt) => (
-          <ReceiptCard
-            key={receipt.id}
-            receipt={receipt}
-            outputsByProductId={outputsByProductId}
-            canManage={canUseModule}
+      <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar producto, referencia u origen…"
+            aria-label="Buscar ingresos"
+            className="h-9 max-w-xs rounded-lg text-sm"
           />
-        ))}
-        {!receipts.length ? (
-          <Card className="border-white/60 bg-card/92 shadow-sm">
-            <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-              <PackageOpen className="size-8 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Aún no hay ingresos registrados</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Crea el primer borrador para registrar una recepción de mercadería.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        ) : null}
+          <select
+            aria-label="Filtrar ingresos por estado"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+            className="h-9 rounded-lg border bg-white px-2.5 text-sm"
+          >
+            <option value="all">Todos los estados</option>
+            <option value="borrador">Borradores</option>
+            <option value="clasificar">Clasificación pendiente</option>
+            <option value="confirmado">Confirmados</option>
+            <option value="anulado">Anulados</option>
+          </select>
+          <Input
+            type="date"
+            aria-label="Filtrar ingresos por fecha"
+            value={dateFilter}
+            onChange={(event) => setDateFilter(event.target.value)}
+            className="h-9 w-auto rounded-lg text-sm"
+          />
+          {(search || statusFilter !== "all" || dateFilter) ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 text-xs"
+              onClick={() => { setSearch(""); setStatusFilter("all"); setDateFilter(""); }}
+            >
+              Limpiar
+            </Button>
+          ) : null}
+          <span className="ml-auto text-xs text-muted-foreground">
+            {filteredReceipts.length} de {receipts.length} registros
+          </span>
+        </div>
+
+        {filteredReceipts.length ? (
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full min-w-[780px] border-collapse text-sm">
+              <thead className="bg-slate-100 text-left text-[11px] uppercase text-slate-700">
+                <tr>
+                  <th className="px-2.5 py-2">Fecha</th>
+                  <th className="px-2.5 py-2">Referencia / Origen</th>
+                  <th className="px-2.5 py-2">Producto</th>
+                  <th className="px-2.5 py-2 text-right">Recibido</th>
+                  <th className="px-2.5 py-2 text-right">Base</th>
+                  <th className="px-2.5 py-2 text-right">Costo</th>
+                  <th className="px-2.5 py-2">Estado</th>
+                  <th className="px-2.5 py-2 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredReceipts.map((receipt) => (
+                  <CompactReceiptRow
+                    key={receipt.id}
+                    receipt={receipt}
+                    outputsByProductId={outputsByProductId}
+                    canManage={canUseModule}
+                    expanded={Boolean(expandedIds[receipt.id])}
+                    onToggle={() => setExpandedIds((current) => ({ ...current, [receipt.id]: !current[receipt.id] }))}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+            <PackageOpen className="size-7 text-muted-foreground" />
+            <p className="text-sm font-medium">
+              {receipts.length ? "No hay ingresos que coincidan con esos filtros" : "Aún no hay ingresos registrados"}
+            </p>
+            {!receipts.length ? (
+              <p className="text-xs text-muted-foreground">
+                Crea el primer borrador para registrar una recepción de mercadería.
+              </p>
+            ) : null}
+          </div>
+        )}
       </div>
     </section>
   );

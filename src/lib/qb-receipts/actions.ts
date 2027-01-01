@@ -27,6 +27,13 @@ const linePricingSchema = z.object({
   lines: z.array(z.object({
     lineId: z.string().uuid(),
     costBaseUnit: lineCostSchema,
+    costTotalInput: z.preprocess(v => v === "" || v === undefined ? null : v, z.string().regex(/^\d+(?:\.\d{1,8})?$/).nullable()).optional().default(null),
+    costBasis: z.enum(["commercial_unit", "actual_weight"]).nullable().optional().default(null),
+    costRate: z.preprocess(v => v === "" || v === undefined ? null : v, z.string().regex(/^\d+(?:\.\d{1,8})?$/).nullable()).optional().default(null),
+    costReferenceUnitId: z.preprocess(v => v === "" || v === undefined ? null : v, z.string().uuid().nullable()).optional().default(null),
+    costReferenceUnitSymbol: z.preprocess(v => v === "" || v === undefined ? null : v, z.string().max(40).nullable()).optional().default(null),
+    costReferenceFactorToKg: z.preprocess(v => v === "" || v === undefined ? null : v, z.coerce.number().finite().positive().nullable()).optional().default(null),
+    costQuantity: z.preprocess(v => v === "" || v === undefined ? null : v, z.string().regex(/^\d+(?:\.\d{1,8})?$/).nullable()).optional().default(null),
     distanceFactorPercent: lineFactorSchema,
     exigencyFactorPercent: lineFactorSchema,
     weatherFactorPercent: lineFactorSchema,
@@ -256,6 +263,13 @@ export async function setQbReceiptLinePricingAction(
     p_lines: parsed.data.lines.map((line) => ({
       line_id: line.lineId,
       cost_base_unit: line.costBaseUnit === "" ? null : line.costBaseUnit,
+      cost_total_input: line.costTotalInput,
+      cost_basis: line.costBasis,
+      cost_rate: line.costRate,
+      cost_reference_unit_id: line.costReferenceUnitId,
+      cost_reference_unit_symbol: line.costReferenceUnitSymbol,
+      cost_reference_factor_to_kg: line.costReferenceFactorToKg,
+      cost_quantity: line.costQuantity,
       distance_factor_percent: line.distanceFactorPercent,
       exigency_factor_percent: line.exigencyFactorPercent,
       weather_factor_percent: line.weatherFactorPercent,
@@ -267,6 +281,30 @@ export async function setQbReceiptLinePricingAction(
   revalidatePath("/recibos");
   revalidatePath(`/recibos/${parsed.data.receiptId}`);
   return { success: true, message: "Productos y factores guardados." };
+}
+
+export async function refreshQbDraftReceiptCostsAction(
+  _previous: QbReceiptActionState,
+  formData: FormData,
+): Promise<QbReceiptActionState> {
+  await requireRoleAccess("/recibos");
+  const receiptId = uuidSchema.safeParse(formData.get("receipt_id"));
+  if (!receiptId.success) return initialFailure("Recibo inválido.");
+  const { supabase, state } = await getSupabaseOrState();
+  if (!supabase) return state;
+  const { data, error } = await supabase.rpc("refresh_qb_draft_receipt_costs", {
+    p_receipt_id: receiptId.data,
+  });
+  if (error) return initialFailure(errorMessage(error, "No se pudieron actualizar los costos del borrador."));
+  revalidatePath("/recibos");
+  revalidatePath(`/recibos/${receiptId.data}`);
+  const count = Number(data ?? 0);
+  return {
+    success: true,
+    message: count > 0
+      ? `Se actualizaron ${count} línea(s) pendiente(s) con FIFO o compras válidas del mismo día.`
+      : "No se encontraron compras confirmadas ni consumos FIFO nuevos para las líneas pendientes.",
+  };
 }
 
 export async function overrideQbReceiptFifoCostAction(
