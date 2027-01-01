@@ -217,6 +217,18 @@ function costSourceLabel(line: QbReceiptLine): string {
   return "Pendiente";
 }
 
+function resolveDefaultDisplayUnitId(
+  line: QbReceiptLine,
+  options: readonly ReceiptCostUnitOption[],
+): string {
+  if (line.costBasisSnapshot === "actual_weight" && line.costReferenceUnitSymbolSnapshot) {
+    const targetSymbol = line.costReferenceUnitSymbolSnapshot.trim().toUpperCase();
+    const matched = options.find((opt) => opt.symbol.trim().toUpperCase() === targetSymbol);
+    if (matched) return matched.id;
+  }
+  return options[0]?.id ?? `base:${line.baseUnitSymbol}`;
+}
+
 function PendingPresentationTariff({ receiptId, line }: { receiptId: string; line: QbReceiptLine }) {
   const [state, action, pending] = useActionState(resolveQbReceiptPresentationTariffAction, { success: false });
   return (
@@ -580,7 +592,7 @@ function AdminReceiptLineWorkspace({
                             conversionFactorToBase: 1,
                           }];
                           const baseOpt = options[0];
-                          const selectedUnitId = displayUnitByLine[line.id] ?? baseOpt.id;
+                          const selectedUnitId = displayUnitByLine[line.id] ?? resolveDefaultDisplayUnitId(line, options);
                           const selectedUnit = options.find((opt) => opt.id === selectedUnitId) ?? baseOpt;
                           const displayCostValue = draft.cost.trim() === ""
                             ? ""
@@ -1083,7 +1095,8 @@ function CalculationsModal({
             const result = linePreview(line, activeDraft, issued && !isSimulating);
             const isOpen = Boolean(openIds[line.id]);
             const options = optionsByLine.get(line.id) ?? [];
-            const selectedUnit = options.find((opt) => opt.id === displayUnitByLine[line.id]) ?? options[0];
+            const selectedUnitId = displayUnitByLine[line.id] ?? resolveDefaultDisplayUnitId(line, options);
+            const selectedUnit = options.find((opt) => opt.id === selectedUnitId) ?? options[0];
             const pendingReasons = [
               !result && line.costBaseUnitSnapshot === null ? "Falta tarifa de costo" : null,
               line.actualWeightKilograms == null && line.deliveredWeightKilograms == null ? "Sin peso físico documentado" : null,
