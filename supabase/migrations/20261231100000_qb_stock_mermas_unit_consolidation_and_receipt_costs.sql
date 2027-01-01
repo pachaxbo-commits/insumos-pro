@@ -87,7 +87,15 @@ as $$
       from public.qb_units u
       join public.qb_unit_dimensions d on d.id = u.dimension_id
       join public.qb_unit_dimensions td on td.is_active and td.code = case
-        when upper(trim(u.symbol)) in ('KG', 'KILO', 'KILOGRAMO', 'KILOGRAMOS') then 'peso'
+        when upper(trim(u.symbol)) in (
+          'KG', 'KILO', 'KILOGRAMO', 'KILOGRAMOS',
+          'LIBRA', 'LIBRAS', 'LB', 'LBS',
+          'ARROBA', 'ARROBAS', '@',
+          'CUARTILLA', 'CUARTILLAS',
+          'QUINTAL', 'QUINTALES', 'QQ',
+          'G', 'GR', 'GRAMO', 'GRAMOS',
+          'OZ', 'ONZA', 'ONZAS'
+        ) then 'peso'
         when upper(trim(u.symbol)) in ('UNIDAD', 'UND', 'UNID') then 'unidad'
         when upper(trim(u.symbol)) in ('LITRO', 'L', 'LT', 'LTS') then 'volumen'
         else null
@@ -166,6 +174,48 @@ as $$
 $$;
 revoke all on function private.qb_weight_factor_to_kg(uuid) from public, anon, authenticated;
 
+-- Returns how many units of p_to_unit_id equal 1 unit of p_from_unit_id.
+-- Uses configured qb_units factors for weight (preserving CUARTILLA = 2.7).
+-- Returns NULL when units belong to incompatible physical dimensions (e.g. KG vs UNIDAD).
+create or replace function private.qb_physical_qty_factor(p_from_unit_id uuid, p_to_unit_id uuid)
+returns numeric
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  v_from_kg numeric;
+  v_to_kg numeric;
+  v_from_canon uuid;
+  v_to_canon uuid;
+begin
+  if p_from_unit_id is null or p_to_unit_id is null then
+    return null;
+  end if;
+  if p_from_unit_id = p_to_unit_id then
+    return 1::numeric;
+  end if;
+
+  v_from_kg := private.qb_weight_factor_to_kg(p_from_unit_id);
+  v_to_kg := private.qb_weight_factor_to_kg(p_to_unit_id);
+  if v_from_kg is not null and v_from_kg > 0 and v_to_kg is not null and v_to_kg > 0 then
+    return v_from_kg / v_to_kg;
+  end if;
+
+  if v_from_kg is null and v_to_kg is null then
+    v_from_canon := private.qb_canonical_physical_unit_id(p_from_unit_id);
+    v_to_canon := private.qb_canonical_physical_unit_id(p_to_unit_id);
+    if v_from_canon is not null and v_to_canon is not null and v_from_canon = v_to_canon then
+      return 1::numeric;
+    end if;
+  end if;
+
+  return null;
+end;
+$$;
+revoke all on function private.qb_physical_qty_factor(uuid, uuid) from public, anon, authenticated;
+
 create or replace function private.qb_consolidated_original_stock(p_product_id uuid)
 returns numeric
 language sql
@@ -173,18 +223,28 @@ stable
 security definer
 set search_path = pg_catalog
 as $$
-  select coalesce(p.stock_current, 0)::numeric
+  select round(
+    coalesce(p.stock_current, 0)::numeric
     + coalesce((
-      select sum(l.remaining_quantity)
+      select sum(
+        l.remaining_quantity
+        * private.qb_physical_qty_factor(
+            l.physical_inventory_unit_id,
+            coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id)
+          )
+      )
       from public.inventory_lots l
-      join public.qb_product_unit_settings s on s.product_id = p.id
       where l.product_id = p.id
         and l.physical_inventory_unit_id is not null
-        and l.physical_inventory_unit_id = private.qb_canonical_physical_unit_id(
-          coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id)
-        )
-    ), 0)::numeric
+        and private.qb_physical_qty_factor(
+              l.physical_inventory_unit_id,
+              coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id)
+            ) is not null
+    ), 0)::numeric,
+    6
+  )
   from public.products p
+  left join public.qb_product_unit_settings s on s.product_id = p.id
   where p.id = p_product_id;
 $$;
 revoke all on function private.qb_consolidated_original_stock(uuid) from public, anon, authenticated;
@@ -214,8 +274,7 @@ begin
       p.id as prod_id,
       coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id) as orig_unit_id,
       u.symbol as orig_symbol,
-      p.stock_current::numeric as orig_stock,
-      private.qb_canonical_physical_unit_id(coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id)) as orig_canonical_id
+      p.stock_current::numeric as orig_stock
     from public.products p
     join public.qb_product_unit_settings s on s.product_id = p.id
     join public.qb_units u on u.id = coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id)
@@ -224,19 +283,18 @@ begin
   equiv_lots as (
     select
       l.product_id as prod_id,
-      sum(l.remaining_quantity)::numeric as equiv_qty
+      sum(l.remaining_quantity * private.qb_physical_qty_factor(l.physical_inventory_unit_id, ou.orig_unit_id))::numeric as equiv_qty
     from public.inventory_lots l
     join original_units ou on ou.prod_id = l.product_id
     where l.physical_inventory_unit_id is not null
-      and ou.orig_canonical_id is not null
-      and l.physical_inventory_unit_id = ou.orig_canonical_id
+      and private.qb_physical_qty_factor(l.physical_inventory_unit_id, ou.orig_unit_id) is not null
     group by l.product_id
   )
   select
     ou.prod_id,
     ou.orig_unit_id,
     ou.orig_symbol,
-    ou.orig_stock + coalesce(el.equiv_qty, 0),
+    round(ou.orig_stock + coalesce(el.equiv_qty, 0), 6),
     'original'::text
   from original_units ou
   left join equiv_lots el on el.prod_id = ou.prod_id
@@ -254,7 +312,7 @@ begin
   left join original_units ou on ou.prod_id = l.product_id
   where l.product_id = any(p_products)
     and l.physical_inventory_unit_id is not null
-    and (ou.orig_canonical_id is null or l.physical_inventory_unit_id is distinct from ou.orig_canonical_id)
+    and (ou.orig_unit_id is null or private.qb_physical_qty_factor(l.physical_inventory_unit_id, ou.orig_unit_id) is null)
   group by l.product_id, l.physical_inventory_unit_id, u.symbol;
 end;
 $$;
@@ -282,8 +340,18 @@ begin
     oi.physical_inventory_unit_id,
     case
       when public.current_user_role() = 'entregador' then null::numeric
-      when private.qb_canonical_physical_unit_id(coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id)) = oi.physical_inventory_unit_id
-        then private.qb_consolidated_original_stock(oi.product_id)
+      when private.qb_physical_qty_factor(
+             coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id),
+             oi.physical_inventory_unit_id
+           ) is not null
+        then round(
+          private.qb_consolidated_original_stock(oi.product_id)
+          * private.qb_physical_qty_factor(
+              coalesce(s.base_inventory_unit_id, s.inventory_unit_id, s.base_unit_id),
+              oi.physical_inventory_unit_id
+            ),
+          6
+        )
       else private.qb_physical_stock(oi.product_id, oi.physical_inventory_unit_id)
     end
   from public.qb_order_items oi
@@ -330,12 +398,10 @@ security definer
 set search_path = pg_catalog
 as $$
 declare
-  v_target_canonical uuid := private.qb_canonical_physical_unit_id(p_target_unit_id);
-  v_target_kg numeric := private.qb_weight_factor_to_kg(p_target_unit_id);
   v_kg_unit_id uuid;
   v_rec record;
-  v_purchase_canonical uuid;
   v_purchase_kg numeric;
+  v_factor numeric;
   v_cost_per_purchase_unit numeric;
   v_cost_per_target numeric;
   v_cost_per_kg numeric;
@@ -375,37 +441,14 @@ begin
       )
     order by mr.confirmed_at desc nulls last, ml.created_at desc, ml.id desc
   loop
-    v_purchase_canonical := private.qb_canonical_physical_unit_id(v_rec.base_unit_id);
     v_purchase_kg := private.qb_weight_factor_to_kg(v_rec.base_unit_id);
     v_cost_per_purchase_unit := v_rec.total_cost / v_rec.base_quantity;
+    v_factor := private.qb_physical_qty_factor(v_rec.base_unit_id, p_target_unit_id);
 
-    -- Case A1: Same unit or canonically identical physical unit (e.g. legacy_1 KG vs kg)
-    if v_rec.base_unit_id = p_target_unit_id
-       or (v_target_canonical is not null and v_purchase_canonical is not null and v_target_canonical = v_purchase_canonical) then
-      v_cost_per_target := round(v_cost_per_purchase_unit, 8);
-      v_cost_total := round(p_delivered_qty * v_cost_per_target, 8);
-      return query select
-        v_rec.line_id,
-        v_cost_per_target,
-        v_cost_total,
-        'commercial_unit'::text,
-        v_cost_per_target,
-        null::uuid,
-        v_rec.base_unit_symbol,
-        null::numeric,
-        p_delivered_qty,
-        v_rec.receipt_date,
-        v_rec.source_label,
-        v_rec.total_cost,
-        v_rec.base_quantity,
-        v_rec.base_unit_symbol;
-      return;
-    end if;
-
-    -- Case A2: Both weight units convertible to KG (e.g. LIBRA vs KG, ARROBA vs KG)
-    if v_target_kg is not null and v_target_kg > 0 and v_purchase_kg is not null and v_purchase_kg > 0 then
-      v_cost_per_kg := v_cost_per_purchase_unit / v_purchase_kg;
-      v_cost_per_target := round(v_cost_per_kg * v_target_kg, 8);
+    -- Case A: Same physical unit or convertible units (KG, LIBRA, ARROBA, CUARTILLA, etc.)
+    -- v_factor = target units per 1 purchase unit, so cost per target = cost per purchase / v_factor.
+    if v_factor is not null and v_factor > 0 then
+      v_cost_per_target := round(v_cost_per_purchase_unit / v_factor, 8);
       v_cost_total := round(p_delivered_qty * v_cost_per_target, 8);
       return query select
         v_rec.line_id,
@@ -595,7 +638,10 @@ begin
   end if;
 
   -- Priority 2: Same-day confirmed purchase reference (does NOT create FIFO or move stock).
-  if v_line.cost_source is null then
+  -- Never invent cost when a warehouse delivery consumed an explicitly unknown historical lot.
+  if v_line.cost_source is null
+     and v_unknown_count = 0
+     and (v_delivery.id is null or v_unreconciled_external > 0.000001 or v_expected_fifo_qty <= 0) then
     select * into v_order from public.qb_orders where id = v_line.order_id;
     v_date_delivery := case
       when v_delivery.delivered_at is not null then (v_delivery.delivered_at at time zone 'America/La_Paz')::date
@@ -792,12 +838,13 @@ declare
   snapshot uuid;
   independent uuid;
   original_base uuid;
-  original_canonical uuid;
+  v_factor_base_to_orig numeric;
   line_base_unit_id uuid;
   line_base_unit_symbol text;
   commercial numeric := (p_purchase ->> 'quantity')::numeric;
   price numeric := (p_purchase ->> 'unit_cost')::numeric;
   total numeric;
+  physical_in_target numeric;
   physical numeric;
   label text := trim(p_purchase ->> 'label');
   ref uuid := (p_purchase ->> 'reference_unit_id')::uuid;
@@ -817,7 +864,6 @@ begin
     into original_base
     from public.qb_product_unit_settings
    where product_id = product;
-  original_canonical := private.qb_canonical_physical_unit_id(original_base);
 
   base := private.qb_physical_inventory_base(p_unit_id);
   if base is null or p_quantity is null or p_quantity <= 0 or p_quantity > 999999999 or p_quantity::text in ('NaN', 'Infinity', '-Infinity') then
@@ -831,22 +877,26 @@ begin
 
   select * into chosen from public.qb_units where id = p_unit_id;
   select * into target from public.qb_units where id = base;
-  physical := round(p_quantity * chosen.conversion_factor_to_base / target.conversion_factor_to_base, 6);
+  physical_in_target := round(p_quantity * chosen.conversion_factor_to_base / target.conversion_factor_to_base, 6);
   total := round(commercial * price, 4);
 
-  -- Key fix: treat canonically identical physical units (e.g. legacy_1 KG and peso/kg)
-  -- as the SAME inventory pool, while keeping genuinely distinct units (KG vs UNIDAD) separate.
-  if base = original_base or (original_canonical is not null and original_canonical = base) then
+  -- Key fix: treat physically convertible units (e.g. legacy_1 KG / LIBRA / ARROBA / CUARTILLA <-> peso/kg)
+  -- as the SAME inventory pool, converting quantity to original_base using the exact factor,
+  -- while keeping genuinely distinct dimensions (KG vs UNIDAD) separate.
+  v_factor_base_to_orig := private.qb_physical_qty_factor(base, original_base);
+  if base = original_base or v_factor_base_to_orig is not null then
     independent := null;
     line_base_unit_id := original_base;
     select symbol into line_base_unit_symbol from public.qb_units where id = original_base;
+    physical := round(physical_in_target * coalesce(v_factor_base_to_orig, 1), 6);
   else
     independent := base;
     line_base_unit_id := base;
     line_base_unit_symbol := target.symbol;
+    physical := physical_in_target;
   end if;
 
-  if physical <= 0 then
+  if physical <= 0 or physical_in_target <= 0 then
     raise exception 'Cantidad física demasiado pequeña.';
   end if;
   if exists(select 1 from public.products where id = product and coalesce(is_qb_loss_product, false)) then
@@ -868,7 +918,7 @@ begin
     raise exception 'Referencia inválida.';
   end if;
   if origin = 'calculated' then
-    select round(total / physical * conversion_factor_to_base / target.conversion_factor_to_base, 8) into refprice from public.qb_units where id = ref;
+    select round(total / physical_in_target * conversion_factor_to_base / target.conversion_factor_to_base, 8) into refprice from public.qb_units where id = ref;
   end if;
 
   proof := jsonb_build_object(
@@ -877,6 +927,8 @@ begin
     'actual_unit_id', p_unit_id,
     'actual_unit_symbol', chosen.symbol,
     'factor_to_base', chosen.conversion_factor_to_base / target.conversion_factor_to_base,
+    'physical_target_quantity', physical_in_target,
+    'conversion_to_original_factor', coalesce(v_factor_base_to_orig, 1),
     'base_quantity', physical,
     'commercial_quantity', commercial,
     'commercial_unit', label,
@@ -1178,8 +1230,10 @@ begin
       join public.qb_order_preparation_items prep on prep.id = delivery.preparation_item_id
       join public.qb_order_items item on item.id = prep.order_item_id
       where request.product_id = p_product_id
-        and coalesce(item.physical_inventory_unit_id, private.qb_canonical_physical_unit_id(item.base_unit_id))
-            is not distinct from coalesce(v_source.basis, v_orig_canonical)
+        and private.qb_physical_qty_factor(
+              coalesce(v_source.basis, v_orig_unit_id),
+              coalesce(item.physical_inventory_unit_id, item.base_unit_id)
+            ) = 1
         and request.operational_date <= p_operational_date
         and request.classification = 'pending'
         and request.cancelled_at is null
@@ -1327,33 +1381,50 @@ begin
     v_remaining := v_remaining - v_take;
   end loop;
 
-  -- Then consume equivalent canonical lots (e.g. peso/kg for legacy_1 KG) if needed,
-  -- offsetting stock_current so the consolidated balance is never double-decremented.
-  if v_remaining > 0 and v_orig_canonical is not null then
+  -- Then consume equivalent physical lots (e.g. peso/kg for legacy KG/LIBRA/ARROBA/CUARTILLA)
+  -- converting quantity and unit cost by the exact physical factor, and offsetting stock_current
+  -- in original units so the consolidated balance is never double-decremented.
+  if v_remaining > 0 and v_orig_unit_id is not null then
     for v_lot in
       select id, remaining_quantity, unit_cost, physical_inventory_unit_id
         from public.inventory_lots
-       where physical_inventory_unit_id = v_orig_canonical
+       where physical_inventory_unit_id is not null
+         and private.qb_physical_qty_factor(physical_inventory_unit_id, v_orig_unit_id) is not null
          and product_id = new.product_id
          and remaining_quantity > 0
        order by received_at, created_at, id
        for update
     loop
       exit when v_remaining <= 0;
-      v_take := least(v_remaining, v_lot.remaining_quantity);
-      update public.inventory_lots set remaining_quantity = remaining_quantity - v_take where id = v_lot.id;
-      insert into public.inventory_lot_consumptions(
-        lot_id, product_id, delivery_movement_id, inventory_movement_id,
-        quantity_consumed, unit_cost, total_cost, cost_status, physical_inventory_unit_id
-      ) values (
-        v_lot.id, new.product_id, new.id, new.inventory_movement_id,
-        v_take, v_lot.unit_cost,
-        case when v_lot.unit_cost is null then null else round(v_take * v_lot.unit_cost, 8) end,
-        case when v_lot.unit_cost is null then 'historical_unknown' else 'known' end,
-        v_lot.physical_inventory_unit_id
-      );
-      v_transferred_from_equiv := v_transferred_from_equiv + v_take;
-      v_remaining := v_remaining - v_take;
+      declare
+        v_lot_to_orig numeric := private.qb_physical_qty_factor(v_lot.physical_inventory_unit_id, v_orig_unit_id);
+        v_lot_avail_orig numeric(18, 6) := round(v_lot.remaining_quantity * v_lot_to_orig, 6);
+        v_take_orig numeric(18, 6);
+        v_take_lot numeric(18, 6);
+      begin
+        if v_lot_avail_orig <= 0 then
+          continue;
+        end if;
+        v_take_orig := least(v_remaining, v_lot_avail_orig);
+        v_take_lot := case
+          when v_take_orig >= v_lot_avail_orig - 0.000001 then v_lot.remaining_quantity
+          else least(v_lot.remaining_quantity, round(v_take_orig / v_lot_to_orig, 6))
+        end;
+        update public.inventory_lots set remaining_quantity = remaining_quantity - v_take_lot where id = v_lot.id;
+        insert into public.inventory_lot_consumptions(
+          lot_id, product_id, delivery_movement_id, inventory_movement_id,
+          quantity_consumed, unit_cost, total_cost, cost_status, physical_inventory_unit_id
+        ) values (
+          v_lot.id, new.product_id, new.id, new.inventory_movement_id,
+          v_take_orig,
+          case when v_lot.unit_cost is null then null else round(v_lot.unit_cost / v_lot_to_orig, 8) end,
+          case when v_lot.unit_cost is null then null else round(v_take_lot * v_lot.unit_cost, 8) end,
+          case when v_lot.unit_cost is null then 'historical_unknown' else 'known' end,
+          v_lot.physical_inventory_unit_id
+        );
+        v_transferred_from_equiv := v_transferred_from_equiv + v_take_orig;
+        v_remaining := v_remaining - v_take_orig;
+      end;
     end loop;
 
     if v_transferred_from_equiv > 0 then
@@ -1407,6 +1478,11 @@ declare
   orig_stock numeric(18, 6);
   orig_unit_id uuid;
   orig_canonical uuid;
+  v_param_to_orig numeric;
+  v_lot_to_orig numeric;
+  v_lot_avail_orig numeric(18, 6);
+  take_orig numeric(18, 6);
+  take_lot numeric(18, 6);
   orig_pool_delta numeric(18, 6) := 0;
   lot record;
   fingerprint text;
@@ -1469,8 +1545,17 @@ begin
     if private.qb_physical_inventory_base(p_physical_unit_id) is distinct from p_physical_unit_id then
       raise exception 'Unidad física inválida.';
     end if;
-    -- If caller passed the canonical unit matching the original pool, route cleanly to original.
-    if orig_canonical is not null and p_physical_unit_id = orig_canonical then
+    -- If caller passed a physically equivalent unit (e.g. peso/kg for legacy KG/LIBRA/ARROBA/CUARTILLA),
+    -- convert quantity, expected stock and unit cost into orig_unit_id before routing to original pool.
+    v_param_to_orig := private.qb_physical_qty_factor(p_physical_unit_id, orig_unit_id);
+    if v_param_to_orig is not null then
+      p_quantity := round(p_quantity * v_param_to_orig, 6);
+      if p_expected_stock is not null then
+        p_expected_stock := round(p_expected_stock * v_param_to_orig, 6);
+      end if;
+      if p_unit_cost is not null then
+        p_unit_cost := round(p_unit_cost / v_param_to_orig, 8);
+      end if;
       p_physical_unit_id := null;
     elsif not exists(select 1 from public.inventory_lots where product_id = p_product and physical_inventory_unit_id = p_physical_unit_id) then
       raise exception 'El producto no tiene un saldo independiente en esa unidad.';
@@ -1574,23 +1659,34 @@ begin
         needed := needed - take;
       end loop;
 
-      -- Step 2: Drain canonically equivalent physical lots (e.g. peso/kg for legacy_1 KG);
-      -- do NOT decrement products.stock_current for this portion to avoid double deduction.
-      if needed > 0 and orig_canonical is not null then
+      -- Step 2: Drain physically equivalent lots (e.g. peso/kg for legacy KG/LIBRA/ARROBA/CUARTILLA),
+      -- converting each lot quantity to orig_unit_id before decrementing needed.
+      -- Do NOT decrement products.stock_current for this portion to avoid double deduction.
+      if needed > 0 and orig_unit_id is not null then
         for lot in
           select * from public.inventory_lots
            where product_id = p_product
-             and physical_inventory_unit_id = orig_canonical
+             and physical_inventory_unit_id is not null
+             and private.qb_physical_qty_factor(physical_inventory_unit_id, orig_unit_id) is not null
              and remaining_quantity > 0
            order by received_at, created_at, id
            for update
         loop
           exit when needed <= 0;
-          take := least(needed, lot.remaining_quantity);
-          update public.inventory_lots set remaining_quantity = remaining_quantity - take where id = lot.id;
+          v_lot_to_orig := private.qb_physical_qty_factor(lot.physical_inventory_unit_id, orig_unit_id);
+          v_lot_avail_orig := round(lot.remaining_quantity * v_lot_to_orig, 6);
+          if v_lot_avail_orig <= 0 then
+            continue;
+          end if;
+          take_orig := least(needed, v_lot_avail_orig);
+          take_lot := case
+            when needed >= v_lot_avail_orig - 0.000001 then lot.remaining_quantity
+            else least(lot.remaining_quantity, round(take_orig / v_lot_to_orig, 6))
+          end;
+          update public.inventory_lots set remaining_quantity = remaining_quantity - take_lot where id = lot.id;
           insert into public.inventory_lot_writeoffs(lot_id, quantity, unit_cost, inventory_adjustment_id)
-          values (lot.id, take, lot.unit_cost, p_key);
-          needed := needed - take;
+          values (lot.id, take_lot, lot.unit_cost, p_key);
+          needed := greatest(needed - take_orig, 0);
         end loop;
       end if;
 
@@ -1675,13 +1771,32 @@ begin
     select
       movement.id::text as id,
       movement.product_id,
+      case
+        when private.qb_physical_qty_factor(
+               coalesce(movement.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id),
+               coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+             ) is not null
+          then coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+        else coalesce(movement.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+      end as summary_group_unit_id,
       coalesce(
-        private.qb_canonical_physical_unit_id(coalesce(movement.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)),
-        coalesce(movement.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
-      ) as canonical_unit_id,
+        private.qb_physical_qty_factor(
+          coalesce(movement.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id),
+          coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+        ),
+        1::numeric
+      ) as summary_qty_factor,
+      case
+        when private.qb_physical_qty_factor(
+               coalesce(movement.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id),
+               coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+             ) is not null
+          then coalesce(orig_unit.symbol, unit.symbol, 'Unidad sin configurar')
+        else coalesce(unit.symbol, 'Unidad sin configurar')
+      end as summary_unit_symbol,
       movement.physical_inventory_unit_id,
       product.name as product_name,
-      coalesce(canon_unit.symbol, unit.symbol, 'Unidad sin configurar') as unit_symbol,
+      coalesce(unit.symbol, 'Unidad sin configurar') as unit_symbol,
       movement.movement_type,
       movement.quantity,
       movement.stock_before,
@@ -1708,8 +1823,8 @@ begin
     from public.inventory_movements movement
     join public.products product on product.id = movement.product_id
     left join public.qb_product_unit_settings settings on settings.product_id = product.id
+    left join public.qb_units orig_unit on orig_unit.id = coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
     left join public.qb_units unit on unit.id = coalesce(movement.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
-    left join public.qb_units canon_unit on canon_unit.id = private.qb_canonical_physical_unit_id(coalesce(movement.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id))
     left join public.profiles profile on profile.id = movement.created_by
     left join public.qb_merchandise_receipt_movements receipt_movement on receipt_movement.inventory_movement_id = movement.id
     left join public.qb_merchandise_receipts receipt on receipt.id = receipt_movement.receipt_id
@@ -1753,13 +1868,32 @@ begin
     select
       ('receipt-loss:' || loss.id::text) as id,
       line.product_id,
+      case
+        when private.qb_physical_qty_factor(
+               coalesce(line.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id),
+               coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+             ) is not null
+          then coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+        else coalesce(line.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+      end as summary_group_unit_id,
       coalesce(
-        private.qb_canonical_physical_unit_id(coalesce(line.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)),
-        coalesce(line.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
-      ) as canonical_unit_id,
+        private.qb_physical_qty_factor(
+          coalesce(line.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id),
+          coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+        ),
+        1::numeric
+      ) as summary_qty_factor,
+      case
+        when private.qb_physical_qty_factor(
+               coalesce(line.physical_inventory_unit_id, settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id),
+               coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+             ) is not null
+          then coalesce(orig_unit.symbol, line.base_unit_symbol, '—')
+        else coalesce(line.base_unit_symbol, orig_unit.symbol, '—')
+      end as summary_unit_symbol,
       line.physical_inventory_unit_id,
       product.name as product_name,
-      coalesce(line.base_unit_symbol, unit.symbol, '—') as unit_symbol,
+      coalesce(line.base_unit_symbol, orig_unit.symbol, '—') as unit_symbol,
       'merma'::text as movement_type,
       loss.movement_quantity as quantity,
       null::numeric as stock_before,
@@ -1777,7 +1911,7 @@ begin
     join public.qb_merchandise_receipt_lines line on line.id = loss.line_id
     join public.products product on product.id = line.product_id
     left join public.qb_product_unit_settings settings on settings.product_id = line.product_id
-    left join public.qb_units unit on unit.id = coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
+    left join public.qb_units orig_unit on orig_unit.id = coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
     left join public.profiles profile on profile.id = receipt.confirmed_by
     where loss.movement_role = 'loss' and loss.inventory_movement_id is null
   ), filtered as (
@@ -1791,15 +1925,15 @@ begin
     select
       f.product_id,
       f.product_name,
-      f.canonical_unit_id,
-      max(f.unit_symbol) as unit_symbol,
-      sum(f.quantity) filter (where f.movement_type = 'entrada') as inbound,
-      sum(f.quantity) filter (where f.movement_type = 'salida') as outbound,
-      sum(f.quantity) filter (where f.movement_type = 'merma') as waste,
-      sum(case when f.movement_type = 'ajuste' and f.stock_before is not null and f.stock_after is not null then f.stock_after - f.stock_before else 0 end) as adjustment,
+      f.summary_group_unit_id,
+      max(f.summary_unit_symbol) as unit_symbol,
+      round(sum(f.quantity * f.summary_qty_factor) filter (where f.movement_type = 'entrada'), 6) as inbound,
+      round(sum(f.quantity * f.summary_qty_factor) filter (where f.movement_type = 'salida'), 6) as outbound,
+      round(sum(f.quantity * f.summary_qty_factor) filter (where f.movement_type = 'merma'), 6) as waste,
+      round(sum(case when f.movement_type = 'ajuste' and f.stock_before is not null and f.stock_after is not null then (f.stock_after - f.stock_before) * f.summary_qty_factor else 0 end), 6) as adjustment,
       count(*) as operations
     from filtered f
-    group by f.product_id, f.product_name, f.canonical_unit_id
+    group by f.product_id, f.product_name, f.summary_group_unit_id
   ), page_rows as (
     select * from filtered
     order by
@@ -1823,15 +1957,15 @@ begin
           'adjustment', coalesce(grouped.adjustment, 0),
           'operations', grouped.operations,
           'physical_inventory_unit_id', case
-            when grouped.canonical_unit_id = private.qb_canonical_physical_unit_id(coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id))
+            when grouped.summary_group_unit_id = coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
               then null
-            else grouped.canonical_unit_id
+            else grouped.summary_group_unit_id
           end,
           'stock_current', case
-            when grouped.canonical_unit_id is null
-              or grouped.canonical_unit_id = private.qb_canonical_physical_unit_id(coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id))
+            when grouped.summary_group_unit_id is null
+              or grouped.summary_group_unit_id = coalesce(settings.base_inventory_unit_id, settings.inventory_unit_id, settings.base_unit_id)
               then private.qb_consolidated_original_stock(grouped.product_id)
-            else private.qb_physical_stock(grouped.product_id, grouped.canonical_unit_id)
+            else private.qb_physical_stock(grouped.product_id, grouped.summary_group_unit_id)
           end
         ) order by grouped.product_name, grouped.unit_symbol)
         from summary_by_product grouped
@@ -2038,7 +2172,10 @@ begin
 
   -- Fallback: if no complete FIFO consumption exists yet, check for a confirmed
   -- purchase on the same operational/delivery date (distinct from FIFO).
-  if new.cost_source is null then
+  -- Never invent cost when a warehouse delivery consumed an explicitly unknown historical lot.
+  if new.cost_source is null
+     and v_unknown_count = 0
+     and (v_delivery.id is null or v_unreconciled_external > 0.000001 or v_expected_fifo_qty <= 0) then
     select * into v_order from public.qb_orders where id = new.order_id;
     v_date_delivery := case
       when v_delivery.delivered_at is not null then (v_delivery.delivered_at at time zone 'America/La_Paz')::date

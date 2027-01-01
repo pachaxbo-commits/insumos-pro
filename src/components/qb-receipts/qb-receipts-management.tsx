@@ -1498,7 +1498,7 @@ function ReceiptMonthlySummaryTab({ receipts }: { receipts: QbReceipt[] }) {
   return (
     <div className="space-y-3 rounded-lg border bg-white p-3">
       <div className="flex flex-wrap items-end gap-3 text-xs">
-        <label className="space-y-1 font-medium">
+        <label className="flex flex-col gap-1 font-medium">
           Cliente
           <select
             className="block h-9 rounded-md border bg-white px-2 text-sm font-normal"
@@ -1511,7 +1511,7 @@ function ReceiptMonthlySummaryTab({ receipts }: { receipts: QbReceipt[] }) {
             ))}
           </select>
         </label>
-        <label className="space-y-1 font-medium">
+        <label className="flex flex-col gap-1 font-medium">
           Mes
           <Input
             type="month"

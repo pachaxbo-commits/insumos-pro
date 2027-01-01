@@ -54,7 +54,7 @@ const COLUMNS = [
   { key: "code", label: "Código", width: "w-[88px] min-w-[88px] max-w-[88px]" },
   { key: "product", label: "Producto", width: "w-[180px] min-w-[180px] max-w-[180px]" },
   { key: "ud", label: "UD", width: "w-[68px] min-w-[68px] max-w-[68px]" },
-  { key: "commercial", label: "Cantidad comercial", width: "w-[116px] min-w-[116px] max-w-[116px]" },
+  { key: "commercial", label: "Cantidad comercial", width: "w-[146px] min-w-[146px] max-w-[146px]" },
   { key: "weight", label: "Peso real", width: "w-[130px] min-w-[130px] max-w-[130px]" },
   { key: "dist", label: "Dist. %", width: "min-w-[74px]" },
   { key: "exig", label: "Exig. %", width: "min-w-[74px]" },
@@ -82,7 +82,7 @@ function stickyHeaderClass(colIndex: number) {
   if (colIndex === 2) return `${base} left-0 z-30 md:left-[42px] lg:left-[130px] shadow-[2px_0_4px_-2px_rgba(15,23,42,0.1)] md:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.1)] lg:shadow-none`;
   if (colIndex === 3) return `${base} lg:left-[310px] lg:z-30`;
   if (colIndex === 4) return `${base} lg:left-[378px] lg:z-30`;
-  if (colIndex === 5) return `${base} lg:left-[494px] lg:z-30 lg:border-r-2 lg:border-r-slate-400 lg:shadow-[3px_0_6px_-2px_rgba(15,23,42,0.14)]`;
+  if (colIndex === 5) return `${base} lg:left-[524px] lg:z-30 lg:border-r-2 lg:border-r-slate-400 lg:shadow-[3px_0_6px_-2px_rgba(15,23,42,0.14)]`;
   return base;
 }
 
@@ -93,7 +93,7 @@ function stickyCellClass(colIndex: number) {
   if (colIndex === 2) return `${base} sticky left-0 z-10 bg-white md:left-[42px] lg:left-[130px] shadow-[2px_0_4px_-2px_rgba(15,23,42,0.08)] lg:shadow-none`;
   if (colIndex === 3) return `${base} lg:sticky lg:left-[310px] lg:z-10 lg:bg-white`;
   if (colIndex === 4) return `${base} lg:sticky lg:left-[378px] lg:z-10 lg:bg-white`;
-  if (colIndex === 5) return `${base} lg:sticky lg:left-[494px] lg:z-10 lg:bg-white lg:border-r-2 lg:border-r-slate-400 lg:shadow-[3px_0_6px_-2px_rgba(15,23,42,0.12)]`;
+  if (colIndex === 5) return `${base} lg:sticky lg:left-[524px] lg:z-10 lg:bg-white lg:border-r-2 lg:border-r-slate-400 lg:shadow-[3px_0_6px_-2px_rgba(15,23,42,0.12)]`;
   return base;
 }
 
